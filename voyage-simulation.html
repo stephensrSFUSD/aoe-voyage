@@ -1,0 +1,2372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Age of Sail — Voyage Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --parchment: #f2e8d0;
+    --parchment-dark: #e0d0a8;
+    --parchment-mid: #ecddc0;
+    --ink: #2a1f0e;
+    --ink-faded: #5a4a2e;
+    --ink-light: #8a7050;
+    --red-seal: #8b1a1a;
+    --gold: #c8942a;
+    --gold-light: #e8b84b;
+    --ocean: #2c5f7a;
+    --ocean-light: #4a8fa8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #1a120a;
+    font-family: 'IM Fell English', Georgia, serif;
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    background-image: 
+      radial-gradient(ellipse at 20% 20%, #2a1a0a 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, #0a1a2a 0%, transparent 50%),
+      repeating-linear-gradient(45deg, transparent, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px);
+  }
+
+  .page {
+    display: none;
+    width: 100%;
+    max-width: 820px;
+    animation: fadeIn 0.6s ease;
+  }
+  .page.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* PARCHMENT CARD */
+  .parchment {
+    background: var(--parchment);
+    border-radius: 2px;
+    padding: 40px 48px;
+    position: relative;
+    box-shadow:
+      0 0 0 1px #8a6a30,
+      0 0 0 4px #c8a050,
+      0 0 0 5px #8a6a30,
+      6px 6px 30px rgba(0,0,0,0.7),
+      inset 0 0 80px rgba(180,140,60,0.15);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
+      linear-gradient(160deg, #f8eedc 0%, #ecddc0 40%, #e8d8b8 70%, #f0e4c8 100%);
+  }
+
+  .parchment::before {
+    content: '';
+    position: absolute;
+    inset: 12px;
+    border: 1px solid rgba(140,100,40,0.25);
+    pointer-events: none;
+  }
+
+  /* HEADER */
+  .title-banner {
+    text-align: center;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--ink-faded);
+    position: relative;
+  }
+  .title-banner::after {
+    content: '✦ ✦ ✦';
+    position: absolute;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--parchment);
+    padding: 0 12px;
+    font-size: 11px;
+    color: var(--ink-faded);
+    letter-spacing: 4px;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  h1 span {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 400;
+    letter-spacing: 6px;
+    color: var(--ink-faded);
+    margin-top: 4px;
+    font-family: 'IM Fell English SC', serif;
+  }
+
+  h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.2rem;
+    letter-spacing: 2px;
+    color: var(--ink);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--ink-light);
+  }
+
+  /* FORM ELEMENTS */
+  .form-section {
+    margin-bottom: 28px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.95rem;
+    color: var(--ink-faded);
+    margin-bottom: 5px;
+    font-style: italic;
+    letter-spacing: 0.5px;
+  }
+
+  input[type="text"], select {
+    width: 100%;
+    background: rgba(255,255,255,0.3);
+    border: none;
+    border-bottom: 2px solid var(--ink-light);
+    padding: 9px 4px;
+    font-family: 'IM Fell English', serif;
+    font-size: 1.05rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  input[type="text"]:focus, select:focus {
+    border-bottom-color: var(--ink);
+    background: rgba(255,255,255,0.5);
+  }
+  select { cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0l6 8 6-8z' fill='%235a4a2e'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 6px center; padding-right: 24px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* SUPPLIES */
+  .gold-bar {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light), var(--gold));
+    border-radius: 2px;
+    padding: 10px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    border: 1px solid #a07020;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 2px 4px rgba(0,0,0,0.2);
+  }
+  .gold-bar .label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #4a2a00;
+  }
+  .gold-bar .amount {
+    font-family: 'Cinzel', serif;
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: #4a2a00;
+  }
+  #gold-remaining { transition: all 0.3s; }
+  .gold-low { color: var(--red-seal) !important; }
+
+  .supply-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .supply-item {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid var(--ink-light);
+    border-radius: 2px;
+    padding: 12px 14px;
+    position: relative;
+  }
+  .supply-item .supply-name {
+    font-family: 'IM Fell English SC', serif;
+    font-size: 0.95rem;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+  .supply-item .supply-desc {
+    font-size: 0.85rem;
+    color: var(--ink-faded);
+    font-style: italic;
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+  .supply-item .supply-cost {
+    font-size: 0.85rem;
+    color: var(--gold);
+    font-weight: bold;
+  }
+  .supply-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .qty-btn {
+    width: 24px; height: 24px;
+    background: var(--ink-faded);
+    color: var(--parchment);
+    border: none;
+    border-radius: 1px;
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .qty-btn:hover { background: var(--ink); }
+  .qty-display {
+    font-family: 'Cinzel', serif;
+    font-size: 1rem;
+    min-width: 20px;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Cinzel', serif;
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 12px 28px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 1px;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--parchment);
+    box-shadow: 3px 3px 0 var(--ink-faded);
+  }
+  .btn-primary:hover {
+    background: #1a0e04;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink-faded);
+  }
+  .btn-primary:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 var(--ink-faded);
+  }
+  .btn-danger {
+    background: var(--red-seal);
+    color: var(--parchment);
+    box-shadow: 3px 3px 0 #5a0a0a;
+  }
+  .btn-secondary {
+    background: transparent;
+    color: var(--ink-faded);
+    border: 1px solid var(--ink-light);
+  }
+  .btn-center { display: block; margin: 24px auto 0; }
+
+  /* ROUTE INFO */
+  .route-card {
+    background: rgba(44,95,122,0.08);
+    border: 1px solid rgba(44,95,122,0.3);
+    border-radius: 2px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .route-card.visible { display: block; }
+  .route-card .route-name {
+    font-family: 'Cinzel', serif;
+    font-size: 0.9rem;
+    color: var(--ocean);
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .route-stats {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .route-stat {
+    font-size: 0.9rem;
+    color: var(--ink-faded);
+  }
+  .route-stat strong {
+    color: var(--ink);
+    font-style: normal;
+  }
+  .hazard-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .hazard-tag {
+    font-size: 0.78rem;
+    padding: 3px 9px;
+    border-radius: 1px;
+    font-family: 'IM Fell English SC', serif;
+    letter-spacing: 0.5px;
+  }
+  .tag-high { background: rgba(139,26,26,0.12); color: var(--red-seal); border: 1px solid rgba(139,26,26,0.3); }
+  .tag-med { background: rgba(200,148,42,0.12); color: #7a5a00; border: 1px solid rgba(200,148,42,0.3); }
+  .tag-low { background: rgba(44,95,122,0.1); color: var(--ocean); border: 1px solid rgba(44,95,122,0.3); }
+
+  /* VOYAGE / EVENTS */
+  .voyage-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .voyage-header .subtitle {
+    font-style: italic;
+    color: var(--ink-faded);
+    font-size: 0.9rem;
+    margin-top: 6px;
+  }
+
+  .leg-indicator {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .leg-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--ink-light);
+    background: transparent;
+    transition: all 0.3s;
+  }
+  .leg-dot.complete { background: var(--ink-faded); border-color: var(--ink-faded); }
+  .leg-dot.active { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px var(--gold-light); }
+
+  .event-box {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid var(--ink-light);
+    border-left: 4px solid var(--ink-faded);
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    border-radius: 0 2px 2px 0;
+  }
+  .event-box.danger { border-left-color: var(--red-seal); }
+  .event-box.opportunity { border-left-color: var(--gold); }
+
+  .event-title {
+    font-family: 'Cinzel', serif;
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+  .event-text {
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--ink-faded);
+    margin-bottom: 16px;
+  }
+
+  .choice-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .choice-btn {
+    background: rgba(255,255,255,0.3);
+    border: 1px solid var(--ink-light);
+    padding: 14px 16px;
+    cursor: pointer;
+    text-align: left;
+    font-family: 'IM Fell English', serif;
+    font-size: 0.97rem;
+    color: var(--ink);
+    line-height: 1.5;
+    transition: all 0.2s;
+    border-radius: 1px;
+  }
+  .choice-btn:hover {
+    background: rgba(255,255,255,0.5);
+    border-color: var(--ink);
+    transform: translateY(-1px);
+  }
+  .choice-btn .choice-cost {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--red-seal);
+    margin-top: 5px;
+    font-style: italic;
+  }
+  .choice-btn .choice-benefit {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--ocean);
+    margin-top: 5px;
+    font-style: italic;
+  }
+  .choice-btn.choice-empty {
+    border-color: var(--red-seal);
+    opacity: 0.85;
+  }
+  .choice-btn.choice-empty::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(139,26,26,0.04);
+    pointer-events: none;
+  }
+
+  .supply-hint {
+    font-size: 0.82rem;
+    font-style: italic;
+    min-height: 1.2em;
+    margin-bottom: 4px;
+    transition: color 0.3s;
+  }
+  .supply-hint.ok    { color: #2a6a2a; }
+  .supply-hint.warn  { color: #8b6a00; }
+  .supply-hint.short { color: var(--red-seal); }
+
+  /* DATE DISPLAY on voyage page */
+  .voyage-date {
+    text-align: center;
+    font-family: 'Cinzel', serif;
+    font-size: 0.92rem;
+    color: var(--ink-faded);
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+
+  /* SPONSOR BADGE */
+  .sponsor-badge {
+    display: inline-block;
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 1px;
+    background: rgba(44,95,122,0.1);
+    color: var(--ocean);
+    border: 1px solid rgba(44,95,122,0.3);
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  /* SPINNING WHEEL in transition */
+  #spin-wheel {
+    position: absolute;
+    font-size: 4rem;
+    z-index: 1001;
+    opacity: 0;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  #transition-overlay.phase-sail #spin-wheel {
+    animation: wheelSpin 0.9s linear forwards;
+  }
+  @keyframes wheelSpin {
+    0%   { opacity: 0; transform: translate(-50%,-50%) rotate(0deg); }
+    15%  { opacity: 1; }
+    85%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%,-50%) rotate(360deg); }
+  }
+  /* Days ticker */
+  #days-ticker {
+    position: absolute;
+    font-family: 'Cinzel', serif;
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.8);
+    top: calc(50% + 56px);
+    left: 50%;
+    transform: translateX(-50%);
+    letter-spacing: 0.1em;
+    z-index: 1001;
+    opacity: 0;
+    white-space: nowrap;
+  }
+  #transition-overlay.phase-sail #days-ticker {
+    animation: tickerFade 0.9s ease forwards;
+  }
+  @keyframes tickerFade {
+    0%   { opacity: 0; }
+    20%  { opacity: 1; }
+    80%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+
+  #transition-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    opacity: 0;
+  }
+  #transition-overlay.animating {
+    pointer-events: all;
+  }
+  /* Page-turn curtain — sweeps left to right */
+  #curtain-left, #curtain-right {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    background: #2c1a0e;
+    transition: transform 0.45s cubic-bezier(0.77,0,0.18,1);
+  }
+  #curtain-left  { left: 0;   transform: translateX(-101%); transform-origin: left; }
+  #curtain-right { right: 0;  transform: translateX(101%);  transform-origin: right; }
+  #transition-overlay.phase-close #curtain-left  { transform: translateX(0); }
+  #transition-overlay.phase-close #curtain-right { transform: translateX(0); }
+  #transition-overlay.phase-open  #curtain-left  { transform: translateX(-101%); }
+  #transition-overlay.phase-open  #curtain-right { transform: translateX(101%); }
+  /* Ship that flies across while curtains are closed */
+  #sail-ship {
+    position: absolute;
+    font-size: 3.5rem;
+    left: -10%;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1000;
+    opacity: 0;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+    transition: none;
+  }
+  #transition-overlay.phase-sail #sail-ship {
+    animation: shipCross 0.9s cubic-bezier(0.4,0,0.2,1) forwards;
+  }
+  @keyframes shipCross {
+    0%   { left: -10%; opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { left: 110%; opacity: 0; }
+  }
+  /* Wave line that sweeps under the ship */
+  #wave-line {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  #transition-overlay.phase-sail #wave-line {
+    animation: waveFade 0.9s ease forwards;
+  }
+  @keyframes waveFade {
+    0%   { opacity: 0; }
+    20%  { opacity: 1; }
+    80%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+
+  .resource-bar {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid var(--ink-light);
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    border-radius: 2px;
+  }
+  .res-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.85rem;
+    color: var(--ink-faded);
+    gap: 2px;
+  }
+  .res-item .res-icon { font-size: 1.2rem; }
+  .res-item .res-val {
+    font-family: 'Cinzel', serif;
+    font-size: 0.95rem;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .res-item.depleted .res-val { color: var(--red-seal); }
+  .res-item.depleted .res-icon { opacity: 0.4; }
+
+  /* OUTCOME */
+  .outcome-banner {
+    text-align: center;
+    padding: 20px;
+    margin-bottom: 24px;
+    border: 2px solid var(--ink-faded);
+    position: relative;
+  }
+  .outcome-banner::before, .outcome-banner::after {
+    content: '⚓';
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.5rem;
+    opacity: 0.3;
+  }
+  .outcome-banner::before { left: 16px; }
+  .outcome-banner::after { right: 16px; }
+
+  .outcome-title {
+    font-family: 'Cinzel', serif;
+    font-size: 1.6rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .outcome-title.success { color: var(--ocean); }
+  .outcome-title.partial { color: #7a5a00; }
+  .outcome-title.failure { color: var(--red-seal); }
+
+  .crew-survived {
+    font-size: 1rem;
+    color: var(--ink-faded);
+    font-style: italic;
+  }
+  .crew-survived strong {
+    font-family: 'Cinzel', serif;
+    color: var(--ink);
+    font-style: normal;
+    font-size: 1.1rem;
+  }
+
+  .narrative {
+    font-size: 1rem;
+    line-height: 1.9;
+    color: var(--ink-faded);
+    margin-bottom: 20px;
+    border-left: 3px solid var(--parchment-dark);
+    padding-left: 16px;
+  }
+  .narrative em { color: var(--ink); font-style: italic; }
+
+  .historical-note {
+    background: rgba(44,95,122,0.07);
+    border: 1px solid rgba(44,95,122,0.25);
+    padding: 14px 18px;
+    border-radius: 2px;
+    margin-bottom: 20px;
+  }
+  .historical-note .hn-label {
+    font-family: 'IM Fell English SC', serif;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    color: var(--ocean);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .historical-note p {
+    font-size: 0.85rem;
+    line-height: 1.65;
+    color: var(--ink-faded);
+    font-style: italic;
+  }
+
+  .event-log {
+    margin-bottom: 20px;
+  }
+  .event-log h2 { margin-bottom: 12px; }
+  .log-entry {
+    font-size: 0.83rem;
+    line-height: 1.5;
+    padding: 6px 0;
+    border-bottom: 1px dotted var(--parchment-dark);
+    color: var(--ink-faded);
+  }
+  .log-entry::before { content: '⚬ '; color: var(--ink-light); }
+  .log-entry.bad { color: var(--red-seal); }
+  .log-entry.good { color: var(--ocean); }
+
+  .divider {
+    text-align: center;
+    color: var(--ink-light);
+    font-size: 0.8rem;
+    letter-spacing: 6px;
+    margin: 20px 0;
+  }
+
+  .warning-text {
+    color: var(--red-seal);
+    font-size: 0.82rem;
+    font-style: italic;
+    margin-top: 6px;
+  }
+
+  @media (max-width: 600px) {
+    .parchment { padding: 24px 20px; }
+    .two-col, .three-col, .supply-grid, .choice-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 1.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: PLANNING -->
+<div class="page active" id="page-plan">
+<div class="parchment">
+  <div class="title-banner">
+    <h1>The Age of Sail<span>Voyage Simulation · 15th–16th Century</span></h1>
+  </div>
+
+  <!-- SECTION 1: SHIP & CREW -->
+  <div class="form-section">
+    <h2>I. Your Expedition</h2>
+    <div class="two-col">
+      <div>
+        <label>⛵ Name of Your Ship</label>
+        <input type="text" id="ship-name" placeholder="e.g. La Esperanza" maxlength="40">
+      </div>
+      <div>
+        <label>⚓ Your Name (Captain)</label>
+        <input type="text" id="captain-name" placeholder="e.g. Isabella de Vega" maxlength="40">
+      </div>
+    </div>
+    <div style="margin-top:16px;">
+      <label>👥 Size of Your Crew</label>
+      <select id="crew-size">
+        <option value="30">Small crew — 30 sailors (cheaper to feed, riskier if sickness strikes)</option>
+        <option value="60" selected>Standard crew — 60 sailors (Magellan used ~270 across 5 ships)</option>
+        <option value="100">Large crew — 100 sailors (safer, but consumes far more supplies)</option>
+      </select>
+    </div>
+    <div style="margin-top:16px;">
+      <label>📅 Year of Departure</label>
+      <select id="sail-year" onchange="updateDestinations()">
+        <option value="">— Choose a Year —</option>
+        <option value="1487">1487 — Dias pushes south; Africa's tip is still uncharted</option>
+        <option value="1492">1492 — Columbus prepares to sail west; the Americas are unknown</option>
+        <option value="1497">1497 — Da Gama heads for India; Cabot crosses the North Atlantic</option>
+        <option value="1510">1510 — Atlantic routes established; India known; Pacific still a mystery</option>
+        <option value="1519">1519 — Magellan's era; circumnavigation is being attempted</option>
+      </select>
+      <div id="year-context" style="font-size:0.78rem; color:var(--ocean); font-style:italic; margin-top:6px; min-height:1.4em; line-height:1.5;"></div>
+    </div>
+    <div style="margin-top:16px;">
+      <label>🏛️ Sponsoring Nation or City-State</label>
+      <select id="sponsor" onchange="updateSponsor()">
+        <option value="">— Choose a Sponsor —</option>
+        <option value="castile">Crown of Castile (Spain) — Most gold (+60), but demands conquest and conversion</option>
+        <option value="portugal">Kingdom of Portugal — Free charts + nav bonus, but taxes your trade goods mid-voyage</option>
+        <option value="genoa">Republic of Genoa — Storm/hull protection, but cheap crew means mutiny is worse</option>
+        <option value="venice">Republic of Venice — Free trade goods, but pirates target Venetian ships harder</option>
+        <option value="england">English Crown — Cold weather bonus, but poor provisions worsen scurvy</option>
+        <option value="privateer">Private Merchant Consortium — No bonus, but pirates can't be escaped without a royal flag</option>
+      </select>
+      <div id="sponsor-bonus" style="font-size:0.82rem; color:var(--ocean); font-style:italic; margin-top:6px; min-height:1.4em; padding:6px 10px; border-left:3px solid var(--ocean-light); display:none;"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: ROUTE -->
+  <div class="form-section">
+    <h2>II. Your Route</h2>
+    <div class="two-col">
+      <div>
+        <label>🏠 Port of Departure</label>
+        <select id="origin" onchange="updateRoute()">
+          <option value="">— Choose a Port —</option>
+          <option value="seville">Seville, Spain</option>
+          <option value="lisbon">Lisbon, Portugal</option>
+          <option value="genoa">Genoa, Italy</option>
+          <option value="venice">Venice, Italy</option>
+          <option value="london">Bristol, England</option>
+          <option value="cadiz">Cádiz, Spain</option>
+        </select>
+      </div>
+      <div>
+        <label>🏁 Destination</label>
+        <select id="destination" onchange="updateRoute()">
+          <option value="">— Choose a year first —</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Dynamic route info card -->
+    <div class="route-card" id="route-card">
+      <div class="route-name" id="route-name">—</div>
+      <div class="route-stats">
+        <div class="route-stat">Estimated distance: <strong id="route-dist">—</strong></div>
+        <div class="route-stat">Estimated voyage time: <strong id="route-time">—</strong></div>
+        <div class="route-stat">Difficulty: <strong id="route-diff">—</strong></div>
+      </div>
+      <div class="hazard-tags" id="hazard-tags"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: NAVIGATION -->
+  <div class="form-section">
+    <h2>III. Navigation & Knowledge</h2>
+    <div class="two-col">
+      <div>
+        <label>🧭 Navigation Tools</label>
+        <select id="nav-tools">
+          <option value="basic">Basic — compass and dead reckoning (free)</option>
+          <option value="astrolabe" selected>Astrolabe + compass (15 gold) — can find latitude</option>
+          <option value="full">Full kit: astrolabe, cross-staff, charts (35 gold) — most accurate</option>
+        </select>
+      </div>
+      <div>
+        <label>🗺️ Maps & Charts</label>
+        <select id="maps">
+          <option value="none">No charts — rely on sailors' memory (free)</option>
+          <option value="basic" selected>Basic portolan charts (10 gold) — good for known routes</option>
+          <option value="detailed">Detailed charts + pilot guide (25 gold) — reduces risk on known legs</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <label>🚢 Ship Type</label>
+      <select id="ship-type">
+        <option value="caravel">Caravel — fast, maneuverable, small cargo capacity (30 gold)</option>
+        <option value="carrack" selected>Carrack — sturdy ocean-going vessel, good cargo (55 gold)</option>
+        <option value="galleon">Galleon — large, well-armed, best for long voyages (80 gold)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- SECTION 4: SUPPLIES -->
+  <div class="form-section">
+    <h2>IV. Provisions & Supplies</h2>
+    <p style="font-size:0.88rem; color:var(--ink-faded); font-style:italic; margin-bottom:14px;">
+      Your sponsor provides <strong id="budget-display">220 gold ducats</strong>. Ship and navigation costs are deducted automatically. Every ducat matters — choose carefully.
+    </p>
+
+    <div class="gold-bar">
+      <span class="label">Gold Remaining</span>
+      <span class="amount"><span id="gold-remaining">220</span> ducats</span>
+    </div>
+
+    <div class="supply-grid">
+      <!-- Food -->
+      <div class="supply-item">
+        <div class="supply-name">🍖 Food Stores</div>
+        <div class="supply-desc">Hardtack, salted meat, dried fish. Each unit feeds your crew for roughly one leg of the voyage.</div>
+        <div class="supply-cost">12 gold / unit</div>
+        <div class="supply-hint" id="food-hint"></div>
+        <div class="supply-controls">
+          <button class="qty-btn" onclick="changeQty('food',-1)">−</button>
+          <span class="qty-display" id="food-qty">0</span>
+          <button class="qty-btn" onclick="changeQty('food',1)">+</button>
+        </div>
+      </div>
+      <!-- Water -->
+      <div class="supply-item">
+        <div class="supply-name">💧 Fresh Water Casks</div>
+        <div class="supply-desc">Critical on the open ocean. Without fresh water, your crew dies within days — faster than starvation.</div>
+        <div class="supply-cost">12 gold / unit</div>
+        <div class="supply-hint" id="water-hint"></div>
+        <div class="supply-controls">
+          <button class="qty-btn" onclick="changeQty('water',-1)">−</button>
+          <span class="qty-display" id="water-qty">0</span>
+          <button class="qty-btn" onclick="changeQty('water',1)">+</button>
+        </div>
+      </div>
+      <!-- Medicine -->
+      <div class="supply-item">
+        <div class="supply-name">🌿 Medicine & Herbs</div>
+        <div class="supply-desc">Treats scurvy, fever, and wounds. Disease killed more sailors than storms in this era.</div>
+        <div class="supply-cost">15 gold / unit</div>
+        <div class="supply-controls">
+          <button class="qty-btn" onclick="changeQty('medicine',-1)">−</button>
+          <span class="qty-display" id="medicine-qty">0</span>
+          <button class="qty-btn" onclick="changeQty('medicine',1)">+</button>
+        </div>
+      </div>
+      <!-- Weapons -->
+      <div class="supply-item">
+        <div class="supply-name">⚔️ Arms & Cannons</div>
+        <div class="supply-desc">Crossbows, swords, arquebuses. Needed if pirates or hostile encounters threaten the crew.</div>
+        <div class="supply-cost">20 gold / unit</div>
+        <div class="supply-controls">
+          <button class="qty-btn" onclick="changeQty('weapons',-1)">−</button>
+          <span class="qty-display" id="weapons-qty">0</span>
+          <button class="qty-btn" onclick="changeQty('weapons',1)">+</button>
+        </div>
+      </div>
+      <!-- Trade Goods -->
+      <div class="supply-item">
+        <div class="supply-name">🪬 Trade Goods</div>
+        <div class="supply-desc">Cloth, mirrors, bells. Used to build alliances, avoid conflict, or resupply along the coast.</div>
+        <div class="supply-cost">18 gold / unit</div>
+        <div class="supply-controls">
+          <button class="qty-btn" onclick="changeQty('trade',-1)">−</button>
+          <span class="qty-display" id="trade-qty">0</span>
+          <button class="qty-btn" onclick="changeQty('trade',1)">+</button>
+        </div>
+      </div>
+      <!-- Spare Parts -->
+      <div class="supply-item">
+        <div class="supply-name">🔧 Rope & Spare Parts</div>
+        <div class="supply-desc">Rigging, timber, canvas. Storms damage ships — without parts, a small breach becomes catastrophic.</div>
+        <div class="supply-cost">14 gold / unit</div>
+        <div class="supply-controls">
+          <button class="qty-btn" onclick="changeQty('parts',-1)">−</button>
+          <span class="qty-display" id="parts-qty">0</span>
+          <button class="qty-btn" onclick="changeQty('parts',1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="supply-adequacy" style="display:none; margin-top:14px; padding:10px 14px; border-radius:2px; font-size:0.8rem; font-style:italic; border:1px solid var(--ink-light); background:rgba(255,255,255,0.2); color:var(--ink-faded);"></div>
+    <div id="gold-warning" class="warning-text" style="display:none;">⚠ You have overspent your budget. Reduce supplies or choose cheaper equipment.</div>
+  </div>
+
+  <!-- SECTION 5: REFLECTION -->
+  <div class="form-section">
+    <h2>V. Before You Depart</h2>
+    <div style="margin-bottom:14px;">
+      <label>⚜️ What is the purpose of your voyage? (Choose one)</label>
+      <select id="voyage-purpose" onchange="updatePurposeHint()">
+        <option value="trade">Trade — find new markets and bring back valuable goods</option>
+        <option value="conquest">Conquest — claim new lands for your king or queen</option>
+        <option value="exploration">Exploration — map unknown coastlines and seas</option>
+        <option value="religion">Religious Mission — spread Christianity to new peoples</option>
+      </select>
+      <div class="supply-hint" id="purpose-hint" style="margin-top:6px;"></div>
+    </div>
+    <div>
+      <label>😰 What do you fear most about this voyage?</label>
+      <input type="text" id="fear-text" placeholder="Write your answer here..." maxlength="120">
+    </div>
+  </div>
+
+  <div class="divider">✦ ✦ ✦</div>
+  <button class="btn btn-primary btn-center" onclick="launchVoyage()">Set Sail →</button>
+</div>
+</div>
+
+<!-- PAGE 2: VOYAGE EVENTS -->
+<div class="page" id="page-voyage">
+<div class="parchment">
+  <div class="voyage-header">
+    <h1 id="voyage-title">The Voyage</h1>
+    <div class="subtitle" id="voyage-subtitle">—</div>
+  </div>
+  <div class="voyage-date" id="voyage-date"></div>
+
+  <div class="leg-indicator" id="leg-dots"></div>
+
+  <div class="resource-bar" id="resource-bar">
+    <div class="res-item" id="res-food"><span class="res-icon">🍖</span><span class="res-val" id="rv-food">—</span><span>Food</span></div>
+    <div class="res-item" id="res-water"><span class="res-icon">💧</span><span class="res-val" id="rv-water">—</span><span>Water</span></div>
+    <div class="res-item" id="res-medicine"><span class="res-icon">🌿</span><span class="res-val" id="rv-medicine">—</span><span>Medicine</span></div>
+    <div class="res-item" id="res-weapons"><span class="res-icon">⚔️</span><span class="res-val" id="rv-weapons">—</span><span>Arms</span></div>
+    <div class="res-item" id="res-trade"><span class="res-icon">🪬</span><span class="res-val" id="rv-trade">—</span><span>Trade</span></div>
+    <div class="res-item" id="res-parts"><span class="res-icon">🔧</span><span class="res-val" id="rv-parts">—</span><span>Parts</span></div>
+    <div class="res-item"><span class="res-icon">👥</span><span class="res-val" id="rv-crew">—</span><span>Crew</span></div>
+  </div>
+
+  <div id="event-container"></div>
+</div>
+</div>
+
+<!-- PAGE 3: OUTCOME -->
+<div class="page" id="page-outcome">
+<div class="parchment">
+  <div class="title-banner">
+    <h1>Voyage's End<span>The Record of Your Expedition</span></h1>
+  </div>
+
+  <div class="outcome-banner">
+    <div class="outcome-title" id="outcome-title">—</div>
+    <div class="crew-survived" id="crew-survived-text">—</div>
+  </div>
+
+  <div class="form-section">
+    <h2>The Narrative</h2>
+    <div class="narrative" id="outcome-narrative">—</div>
+  </div>
+
+  <div class="form-section" id="purpose-verdict" style="display:none; border-left: 3px solid var(--red-seal); padding-left: 14px; font-size: 0.97rem; line-height: 1.6; color: var(--ink);"></div>
+
+  <div class="form-section event-log">
+    <h2>Ship's Log — Key Events</h2>
+    <div id="ships-log">—</div>
+  </div>
+
+  <div class="historical-note" id="historical-note">
+    <div class="hn-label">Historical Context</div>
+    <p id="historical-text">—</p>
+  </div>
+
+  <div class="form-section">
+    <h2>Reflection Questions</h2>
+    <div style="font-size:0.88rem; line-height:1.9; color:var(--ink-faded);" id="reflection-questions">—</div>
+  </div>
+
+  <div class="divider">✦ ✦ ✦</div>
+  <button class="btn btn-primary btn-center" onclick="resetGame()">Begin a New Voyage</button>
+</div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+
+const ROUTES = {
+  "seville-brazil":        { name:"Seville → Rio de Janeiro", dist:"4,200 miles", time:"6–8 weeks", diff:"Moderate", legs:2, hazards:["Atlantic Crossing","Tropical Storms"], hazardLevels:["med","med"], baseFood:3, baseWater:2, navBonus:false, historicalNote:"Columbus and later Cabral made crossings to the Americas in roughly 5–8 weeks. Trade winds from the Canaries made westward crossings relatively predictable — the main threats were storms and disease, not running out of ocean.", reflectionRoute:"the Atlantic crossing to the Americas" },
+  "seville-caribbean":     { name:"Seville → Hispaniola", dist:"3,900 miles", time:"5–7 weeks", diff:"Moderate", legs:2, hazards:["Atlantic Crossing","Hurricane Season"], hazardLevels:["med","high"], baseFood:3, baseWater:2, navBonus:false, historicalNote:"Columbus's first voyage in 1492 took about 10 weeks — remarkably fast. He used the northeast trade winds cleverly. The Caribbean presented new dangers: hurricanes, unfamiliar coastlines, and conflicts with indigenous peoples.", reflectionRoute:"the Atlantic to the Caribbean" },
+  "seville-westAfrica":    { name:"Seville → Elmina (West Africa)", dist:"2,800 miles", time:"4–5 weeks", diff:"Easier", legs:2, hazards:["Gulf of Guinea Currents","Tropical Disease"], hazardLevels:["low","high"], baseFood:2, baseWater:2, navBonus:false, historicalNote:"Portuguese sailors had mapped the West African coast systematically by the 1480s. Elmina (in present-day Ghana) was a key trading post for gold and, horrifically, enslaved people. The route was well known but tropical diseases — especially malaria — devastated European crews.", reflectionRoute:"the coast of West Africa" },
+  "seville-india":         { name:"Seville → Calicut (India)", dist:"12,000 miles", time:"9–12 months", diff:"Very Hard", legs:3, hazards:["Cape of Good Hope","Indian Ocean Monsoons","Scurvy"], hazardLevels:["high","high","high"], baseFood:7, baseWater:5, navBonus:true, historicalNote:"Vasco da Gama's 1498 voyage to India took roughly 10 months. He rounded the Cape of Good Hope in brutal winter storms and had to time the Indian Ocean monsoon winds precisely. Of his 170 men, about 55 died — mostly from scurvy — before reaching India.", reflectionRoute:"the route to India around Africa" },
+  "seville-spiceIslands":  { name:"Seville → Spice Islands (Maluku)", dist:"14,500 miles", time:"14–24 months", diff:"Extreme", legs:3, hazards:["Pacific Crossing","Scurvy","Mutiny Risk","Uncharted Waters"], hazardLevels:["high","high","high","high"], baseFood:10, baseWater:7, navBonus:true, historicalNote:"Magellan's fleet left with 270 men across 5 ships. Only 18 returned. The Pacific crossing alone took 98 days without finding land or food. Men ate leather, rats, and sawdust. This is considered the most dangerous ocean voyage in history.", reflectionRoute:"the first circumnavigation of the globe" },
+  "seville-china":         { name:"Seville → Guangzhou (China)", dist:"15,000 miles", time:"18–30 months", diff:"Extreme", legs:3, hazards:["Pacific Crossing","South China Sea","Scurvy","Uncharted Waters"], hazardLevels:["high","high","high","high"], baseFood:11, baseWater:8, navBonus:true, historicalNote:"No European had yet sailed west to China in the 15th–16th century. The Portuguese reached China eastward via India by the 1510s. A westward Pacific route, as Magellan attempted, was almost suicidal with 16th century navigation and provisions.", reflectionRoute:"the unknown westward route to China" },
+  "lisbon-india":          { name:"Lisbon → Calicut (India)", dist:"10,500 miles", time:"8–11 months", diff:"Very Hard", legs:3, hazards:["Cape of Good Hope","Indian Ocean Monsoons","Scurvy"], hazardLevels:["high","high","med"], baseFood:7, baseWater:5, navBonus:true, historicalNote:"The Portuguese Crown sent dozens of fleets to India after Vasco da Gama's breakthrough. Survival rates varied sharply. Captains who timed the monsoon winds and stopped at known resupply points (Mozambique, Mombasa) fared far better.", reflectionRoute:"the Portuguese India route" },
+  "lisbon-brazil":         { name:"Lisbon → Rio de Janeiro", dist:"4,800 miles", time:"5–7 weeks", diff:"Moderate", legs:2, hazards:["Atlantic Crossing","Tropical Storms"], hazardLevels:["med","low"], baseFood:3, baseWater:2, navBonus:false, historicalNote:"Pedro Álvares Cabral 'discovered' Brazil in 1500 while on his way to India — he swung west to catch the trade winds and stumbled upon the coast. The crossing became a well-worn route within a decade.", reflectionRoute:"the Portuguese Atlantic route to Brazil" },
+  "lisbon-westAfrica":     { name:"Lisbon → Elmina (West Africa)", dist:"2,600 miles", time:"3–4 weeks", diff:"Easier", legs:2, hazards:["Gulf of Guinea Currents","Tropical Disease"], hazardLevels:["low","med"], baseFood:2, baseWater:1, navBonus:false, historicalNote:"Portugal established Elmina Castle in 1482 as a trading fort — one of the first European settlements in sub-Saharan Africa. The route became one of the most traveled in the Age of Exploration.", reflectionRoute:"Portugal's route to West Africa" },
+  "genoa-ceuta":           { name:"Genoa → Ceuta (North Africa)", dist:"1,100 miles", time:"1–2 weeks", diff:"Easy", legs:1, hazards:["Mediterranean Storms","Barbary Pirates"], hazardLevels:["low","med"], baseFood:1, baseWater:1, navBonus:false, historicalNote:"The Mediterranean had been a major trade route for thousands of years. Genoa and Venice dominated Mediterranean commerce in the 15th century. The main threats were piracy and sudden storms, not unknown seas.", reflectionRoute:"the well-traveled Mediterranean" },
+  "venice-ceuta":          { name:"Venice → Ceuta", dist:"2,200 miles", time:"2–3 weeks", diff:"Easier", legs:2, hazards:["Mediterranean Storms","Barbary Pirates"], hazardLevels:["low","med"], baseFood:2, baseWater:1, navBonus:false, historicalNote:"Venice's trade empire stretched across the Mediterranean. Venetian merchants had sophisticated knowledge of Mediterranean winds and ports, making this a relatively safe — if competitive — route.", reflectionRoute:"Venetian Mediterranean trade" },
+  "london-newfoundland":   { name:"Bristol → Newfoundland (North America)", dist:"2,800 miles", time:"4–6 weeks", diff:"Hard", legs:2, hazards:["North Atlantic Storms","Icebergs","Scurvy"], hazardLevels:["high","med","med"], baseFood:3, baseWater:2, navBonus:false, historicalNote:"John Cabot sailed from Bristol in 1497 and reached Newfoundland in about 35 days. The North Atlantic route was brutally cold and storm-ridden, with icebergs a constant threat. Cabot vanished on his second voyage in 1498.", reflectionRoute:"the North Atlantic route to North America" },
+  "cadiz-caribbean":       { name:"Cádiz → Hispaniola", dist:"3,900 miles", time:"5–7 weeks", diff:"Moderate", legs:2, hazards:["Atlantic Crossing","Hurricane Season"], hazardLevels:["med","high"], baseFood:3, baseWater:2, navBonus:false, historicalNote:"By 1510, the Seville-to-Caribbean route was one of the most traveled in the world. The Spanish Crown organized the Casa de Contratación to manage and tax all commerce with the Americas.", reflectionRoute:"the Spanish Atlantic route to the Caribbean" },
+  "seville-capetown":      { name:"Seville → Cape of Good Hope", dist:"7,200 miles", time:"3–4 months", diff:"Hard", legs:2, hazards:["Cape Storms","Scurvy","South Atlantic"], hazardLevels:["high","med","med"], baseFood:5, baseWater:3, navBonus:true, historicalNote:"The Cape of Good Hope earned its fearsome reputation — Portuguese sailors called it the 'Cape of Storms.' Bartolomeu Dias was the first European to round it in 1488, blown far south by terrifying gales.", reflectionRoute:"the route to the Cape of Good Hope" },
+  "lisbon-capetown":       { name:"Lisbon → Cape of Good Hope", dist:"6,600 miles", time:"10–14 weeks", diff:"Hard", legs:2, hazards:["Cape Storms","Scurvy"], hazardLevels:["high","med"], baseFood:5, baseWater:3, navBonus:true, historicalNote:"Dias and later Vasco da Gama proved that rounding the Cape was possible. Da Gama swung far into the South Atlantic to find favorable winds — the technique of 'volta do mar' — before heading back east.", reflectionRoute:"the route around the Cape of Good Hope" },
+};
+
+// Fallback for any origin/dest combo not in ROUTES
+function getRouteKey(origin, dest) {
+  const key = origin + "-" + dest;
+  if (ROUTES[key]) return key;
+  // Try to find a reasonable default based on destination difficulty
+  const destDefaults = {
+    spiceIslands: "seville-spiceIslands", china: "seville-china", india: "lisbon-india",
+    capetown: "lisbon-capetown", brazil: "lisbon-brazil", caribbean: "cadiz-caribbean",
+    westAfrica: "lisbon-westAfrica", ceuta: "genoa-ceuta", newfoundland: "london-newfoundland",
+    canaries: "seville-brazil"
+  };
+  return destDefaults[dest] || "seville-brazil";
+}
+
+// ============================================================
+// YEAR-BASED DESTINATION DATA
+// ============================================================
+// Each entry: { value, label, known: bool, discovery: bool, routeKey }
+// known = Europeans have established this route
+// discovery = student may "discover" it (extra narrative reward)
+const DESTINATIONS_BY_YEAR = {
+  "1487": [
+    { value:"ceuta",       label:"Ceuta (North Africa) — known route",               known:true,  discovery:false },
+    { value:"westAfrica",  label:"Elmina, West Africa — Portuguese trading post",     known:true,  discovery:false },
+    { value:"capetown",    label:"⚠ Cape of Good Hope — Uncharted! Dias attempts it", known:false, discovery:true  },
+    { value:"brazil",      label:"❓ Unknown coastline west of Africa — rumors only",  known:false, discovery:true  },
+  ],
+  "1492": [
+    { value:"ceuta",       label:"Ceuta (North Africa) — well-traveled",              known:true,  discovery:false },
+    { value:"westAfrica",  label:"Elmina, West Africa — established trade",           known:true,  discovery:false },
+    { value:"capetown",    label:"Cape of Good Hope — Dias reached it in 1488",       known:true,  discovery:false },
+    { value:"caribbean",   label:"⚠ Islands west of the Ocean Sea — Columbus's gamble", known:false, discovery:true },
+    { value:"newfoundland",label:"❓ Far north — Norse legends speak of land there",   known:false, discovery:true  },
+  ],
+  "1497": [
+    { value:"ceuta",       label:"Ceuta (North Africa) — common route",               known:true,  discovery:false },
+    { value:"westAfrica",  label:"Elmina, West Africa — established trade",           known:true,  discovery:false },
+    { value:"capetown",    label:"Cape of Good Hope — well documented",               known:true,  discovery:false },
+    { value:"caribbean",   label:"Hispaniola (Caribbean) — Columbus's colony",        known:true,  discovery:false },
+    { value:"brazil",      label:"❓ Coast south of Caribbean — still largely unknown",known:false, discovery:true  },
+    { value:"newfoundland",label:"⚠ Newfoundland — Cabot attempts it this year",      known:false, discovery:true  },
+    { value:"india",       label:"⚠ Calicut, India — Da Gama attempts it this year",  known:false, discovery:true  },
+  ],
+  "1510": [
+    { value:"ceuta",       label:"Ceuta (North Africa) — well-traveled",              known:true,  discovery:false },
+    { value:"westAfrica",  label:"Elmina, West Africa — major Portuguese port",       known:true,  discovery:false },
+    { value:"capetown",    label:"Cape of Good Hope — regular stop on India route",   known:true,  discovery:false },
+    { value:"caribbean",   label:"Hispaniola (Caribbean) — Spanish colony established",known:true, discovery:false },
+    { value:"brazil",      label:"Rio de Janeiro (Brazil) — Cabral claimed it in 1500",known:true, discovery:false },
+    { value:"newfoundland",label:"Newfoundland — Cabot's route, now known",           known:true,  discovery:false },
+    { value:"india",       label:"Calicut, India — Portuguese trade route",           known:true,  discovery:false },
+    { value:"spiceIslands",label:"⚠ Spice Islands (Maluku) — rumored, not yet reached by sea", known:false, discovery:true },
+    { value:"china",       label:"❓ Guangzhou, China — beyond the Spice Islands",    known:false, discovery:true  },
+  ],
+  "1519": [
+    { value:"ceuta",       label:"Ceuta (North Africa)",                               known:true,  discovery:false },
+    { value:"westAfrica",  label:"Elmina, West Africa",                               known:true,  discovery:false },
+    { value:"capetown",    label:"Cape of Good Hope",                                  known:true,  discovery:false },
+    { value:"caribbean",   label:"Hispaniola (Caribbean)",                             known:true,  discovery:false },
+    { value:"brazil",      label:"Rio de Janeiro (Brazil)",                            known:true,  discovery:false },
+    { value:"newfoundland",label:"Newfoundland (North America)",                       known:true,  discovery:false },
+    { value:"india",       label:"Calicut, India",                                    known:true,  discovery:false },
+    { value:"spiceIslands",label:"⚠ Spice Islands — Magellan departs this year",      known:false, discovery:true  },
+    { value:"china",       label:"❓ Guangzhou, China — beyond Magellan's route",      known:false, discovery:true  },
+  ],
+};
+
+const YEAR_CONTEXT = {
+  "1487": "It is 1487. The Portuguese are pushing south along Africa, but no European ship has yet rounded its southern tip. The Americas are unknown. The Indian Ocean is a mystery.",
+  "1492": "It is 1492. Columbus is about to sail west on a wild gamble. No European knows what lies beyond the Atlantic — most sailors fear the unknown ocean's edge.",
+  "1497": "It is 1497. Columbus returned with news of islands across the Atlantic. Da Gama is preparing to attempt India. The world is suddenly much larger than anyone imagined.",
+  "1510": "It is 1510. The Caribbean and Brazil are now known. Portugal controls the India trade route. But the Pacific Ocean — the largest body of water on Earth — remains completely unexplored.",
+  "1519": "It is 1519. Magellan is about to attempt what no one has done: sail west all the way around the world. Most sailors who attempt this route will never return.",
+};
+
+// ============================================================
+// DATE SYSTEM
+// ============================================================
+// Each route has a start month. Legs advance the date by weeks.
+const ROUTE_START_MONTHS = {
+  "seville-brazil": 3, "seville-caribbean": 8, "seville-westAfrica": 5,
+  "seville-india": 2, "seville-spiceIslands": 9, "seville-china": 9,
+  "lisbon-india": 2, "lisbon-brazil": 3, "lisbon-westAfrica": 4,
+  "genoa-ceuta": 6, "venice-ceuta": 5, "london-newfoundland": 4,
+  "cadiz-caribbean": 7, "seville-capetown": 3, "lisbon-capetown": 3,
+};
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function getVoyageDate(routeKey, sailYear, legIndex, totalLegs) {
+  const route = ROUTES[routeKey];
+  const startMonth = (ROUTE_START_MONTHS[routeKey] || 3) - 1; // 0-indexed
+  // Total voyage days from route time string (use midpoint)
+  const daysByDiff = { Easy:10, Easier:20, Moderate:50, Hard:100, "Very Hard":300, Extreme:500 };
+  const totalDays = daysByDiff[route.diff] || 60;
+  const daysPerLeg = Math.floor(totalDays / totalLegs);
+  const dayOffset = legIndex * daysPerLeg;
+  
+  const startDay = 15; // always depart mid-month
+  let day = startDay + dayOffset;
+  let month = startMonth;
+  let year = parseInt(sailYear) || 1492;
+  
+  // Roll over months
+  while (day > 30) { day -= 30; month++; }
+  while (month > 11) { month -= 12; year++; }
+  
+  return `${day} ${MONTH_NAMES[month]}, ${year}`;
+}
+
+function updateVoyageDate() {
+  const dateEl = document.getElementById('voyage-date');
+  if (!dateEl) return;
+  const date = getVoyageDate(state.routeKey, state.sailYear, state.currentLeg, state.totalLegs);
+  dateEl.textContent = `📅 ${date}`;
+  state.currentDate = date;
+}
+
+
+
+// ============================================================
+// SPONSOR DATA
+// ============================================================
+const SPONSORS = {
+  castile: {
+    name: "Crown of Castile (Spain)",
+    bonusGold: 60,
+    bonusDesc: "+60 gold ducats — Queen Isabella's treasury is the most generous in Europe.",
+    downside: "The Crown demands conquest and conversion. If you encounter indigenous peoples, you cannot simply sail past — you must attempt contact, costing trade goods or risking conflict.",
+    bonusSupplies: {},
+    hullProtection: false,
+    coldWeather: false,
+    navBonus: false,
+    tradeBonus: 0,
+    forcedContact: true,   // must engage indigenous contact events (no "sail on" option)
+    mutinyRisk: false,
+    pirateTarget: false,
+    scurvyPenalty: false,
+    historicalNote: "Castile funded Columbus on the condition he claim lands for the Crown and convert their inhabitants. Explorers who returned without doing so faced serious legal consequences.",
+  },
+  portugal: {
+    name: "Kingdom of Portugal",
+    bonusGold: 20,
+    bonusDesc: "+20 gold and detailed charts included free. Portugal's royal cartographers give you the best maps in Europe.",
+    downside: "Portugal's routes are already mapped and claimed. If you sail into Portuguese-claimed waters, your sponsor may demand you share half your trade goods as a 'toll' — removing 1 trade unit automatically.",
+    bonusSupplies: { maps: 'detailed' },
+    hullProtection: false,
+    coldWeather: false,
+    navBonus: true,
+    tradeBonus: 0,
+    forcedContact: false,
+    mutinyRisk: false,
+    pirateTarget: false,
+    scurvyPenalty: false,
+    tradeToll: true,       // lose 1 trade good mid-voyage to the Crown's tax
+    historicalNote: "Portugal's Casa da Índia regulated all trade from Africa and Asia, taxing returning ships heavily. Explorers who deviated from approved routes or sold goods without permission faced imprisonment.",
+  },
+  genoa: {
+    name: "Republic of Genoa",
+    bonusGold: 10,
+    bonusDesc: "+10 gold and Genoese-built ship. Hull damage and storm events cost 1 fewer crew lost.",
+    downside: "Genoa's small treasury means your crew is recruited from the cheapest available labor — inexperienced and prone to panic. Mutiny events are more severe: +2 crew lost if you choose to punish ringleaders.",
+    bonusSupplies: {},
+    hullProtection: true,
+    coldWeather: false,
+    navBonus: false,
+    tradeBonus: 0,
+    forcedContact: false,
+    mutinyRisk: true,      // mutiny punishment option costs +2 extra crew
+    pirateTarget: false,
+    scurvyPenalty: false,
+    historicalNote: "Genoa's decline as a Mediterranean power by the late 1400s meant it could no longer fund large royal expeditions. Columbus famously had to appeal to Spain after Genoa and Portugal both declined. Genoese crews were often mercenary and difficult to control.",
+  },
+  venice: {
+    name: "Republic of Venice",
+    bonusGold: 15,
+    bonusDesc: "+15 gold and 1 free trade goods unit. Venice's merchant contacts help you resupply.",
+    downside: "Venice is famous across the Mediterranean — and Barbary pirates know Venetian ships carry valuable cargo. Pirate events are more dangerous: they demand 3 trade goods instead of 2.",
+    bonusSupplies: { trade: 1 },
+    hullProtection: false,
+    coldWeather: false,
+    navBonus: false,
+    tradeBonus: 1,
+    forcedContact: false,
+    mutinyRisk: false,
+    pirateTarget: true,    // pirate bribe costs 3 trade instead of 2
+    scurvyPenalty: false,
+    historicalNote: "Venice's wealth made its ships prime targets for pirates and rival states. The Republic's power was also fading — the Ottoman conquest of Constantinople in 1453 had cut off their eastern trade routes, which is why Venetian merchants began financing Atlantic alternatives.",
+  },
+  england: {
+    name: "English Crown",
+    bonusGold: 5,
+    bonusDesc: "+5 gold and cold-weather hardened crew. Iceberg and North Atlantic storm events cost 1 fewer crew.",
+    downside: "England's budget is meager and its provisioning poor. Your food stores start of lower quality — scurvy strikes earlier and harder. Scurvy events cost 1 additional crew member.",
+    bonusSupplies: {},
+    hullProtection: false,
+    coldWeather: true,
+    navBonus: false,
+    tradeBonus: 0,
+    forcedContact: false,
+    mutinyRisk: false,
+    pirateTarget: false,
+    scurvyPenalty: true,   // scurvy costs +1 crew
+    historicalNote: "Henry VII gave Cabot just £10 for his 1497 voyage — practically nothing. English sailors ate salted fish and hardtack with almost no vitamin C. Scurvy rates on English ships were notoriously high well into the 1700s.",
+  },
+  privateer: {
+    name: "Private Merchant Consortium",
+    bonusGold: 0,
+    bonusDesc: "No bonus gold. You answer to investors who expect a profit — but you answer to no king.",
+    downside: "Without royal protection, enemy ships may treat you as a pirate. Pirate encounters cannot be escaped by running — your ship flies no royal flag to deter them.",
+    bonusSupplies: {},
+    hullProtection: false,
+    coldWeather: false,
+    navBonus: false,
+    tradeBonus: 0,
+    forcedContact: false,
+    mutinyRisk: false,
+    pirateTarget: false,
+    noFlight: true,        // cannot choose "run" option from pirates
+    scurvyPenalty: false,
+    historicalNote: "Privately funded ships had no diplomatic protection. They could be seized, sunk, or treated as pirates themselves by any national navy they encountered. The line between merchant, privateer, and pirate was genuinely blurry in this era.",
+  },
+};
+
+
+const SUPPLY_COSTS = { food:12, water:12, medicine:15, weapons:20, trade:18, parts:14 };
+const NAV_COSTS = { basic:0, astrolabe:15, full:35 };
+const MAP_COSTS = { none:0, basic:10, detailed:25 };
+const SHIP_COSTS = { caravel:30, carrack:55, galleon:80 };
+const BASE_BUDGET = 220;
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let state = {
+  supplies: { food:0, water:0, medicine:0, weapons:0, trade:0, parts:0 },
+  crew: 60, maxCrew: 60,
+  currentLeg: 0, totalLegs: 2,
+  routeKey: "",
+  sailYear: "1492",
+  currentDate: "",
+  eventLog: [],
+  endStatus: "success",
+  isDiscovery: false,
+  sponsor: "",
+  sponsorData: null,
+  tradeTollPaid: false,
+};
+
+// ============================================================
+// PHASE 1: PLANNING
+// ============================================================
+
+function updateDestinations() {
+  const year = document.getElementById('sail-year').value;
+  const destSel = document.getElementById('destination');
+  const ctx = document.getElementById('year-context');
+  destSel.innerHTML = '<option value="">— Choose a Destination —</option>';
+  if (!year) { ctx.textContent = ''; return; }
+  ctx.textContent = YEAR_CONTEXT[year] || '';
+  const dests = DESTINATIONS_BY_YEAR[year] || [];
+  dests.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.value;
+    opt.textContent = d.label;
+    destSel.appendChild(opt);
+  });
+  document.getElementById('route-card').classList.remove('visible');
+  updateRoute();
+}
+
+function getSupplyHints(routeKey) {
+  if (!routeKey || !ROUTES[routeKey]) return null;
+  const route = ROUTES[routeKey];
+  const multipliers = { Easy:0.5, Easier:0.6, Moderate:1, Hard:1.4, "Very Hard":1.8, Extreme:2.2 };
+  const m = multipliers[route.diff] || 1;
+  // Factor in currently selected crew size (mirrors getDrain logic)
+  const crewVal = parseInt(document.getElementById('crew-size').value) || 30;
+  const crewMult = crewVal <= 30 ? 1.0 : crewVal <= 60 ? 1.3 : 1.6;
+  const foodNeeded  = Math.max(1, Math.ceil(route.baseFood  / route.legs * m * (route.diff === 'Hard' ? 0.50 : 0.28) * crewMult) * route.legs);
+  const waterNeeded = Math.max(1, Math.ceil(route.baseWater / route.legs * m * (route.diff === 'Hard' ? 0.50 : 0.28) * crewMult) * route.legs);
+  return { foodNeeded, waterNeeded };
+}
+
+function updateSupplyHints() {
+  const origin = document.getElementById('origin').value;
+  const dest   = document.getElementById('destination').value;
+  if (!origin || !dest) return;
+  const routeKey = getRouteKey(origin, dest);
+  const hints = getSupplyHints(routeKey);
+  if (!hints) return;
+  const { foodNeeded, waterNeeded } = hints;
+  const foodBought  = parseInt(document.getElementById('food-qty').textContent)  || 0;
+  const waterBought = parseInt(document.getElementById('water-qty').textContent) || 0;
+  const fEl = document.getElementById('food-hint');
+  const wEl = document.getElementById('water-hint');
+  if (fEl) {
+    if (foodBought === 0)           { fEl.textContent = `⚠ You have no food — your crew will starve!`; fEl.className = 'supply-hint short'; }
+    else if (foodBought < foodNeeded) { fEl.textContent = `⚠ ${foodBought} unit${foodBought>1?'s':''} may not be enough for this voyage (est. need: ${foodNeeded})`; fEl.className = 'supply-hint warn'; }
+    else                              { fEl.textContent = `✓ ${foodBought} unit${foodBought>1?'s':''} should last the voyage (est. need: ${foodNeeded})`; fEl.className = 'supply-hint ok'; }
+  }
+  if (wEl) {
+    if (waterBought === 0)            { wEl.textContent = `⚠ You have no fresh water — your crew will die of thirst!`; wEl.className = 'supply-hint short'; }
+    else if (waterBought < waterNeeded){ wEl.textContent = `⚠ ${waterBought} unit${waterBought>1?'s':''} may not be enough for this voyage (est. need: ${waterNeeded})`; wEl.className = 'supply-hint warn'; }
+    else                               { wEl.textContent = `✓ ${waterBought} unit${waterBought>1?'s':''} should last the voyage (est. need: ${waterNeeded})`; wEl.className = 'supply-hint ok'; }
+  }
+}
+
+function updatePurposeHint() {
+  const purpose = document.getElementById('voyage-purpose').value;
+  const el = document.getElementById('purpose-hint');
+  if (!el) return;
+  const hints = {
+    trade:      { cls:'warn', text:'⚠ Trade: you must arrive with trade goods still in the hold. Empty holds mean a failed mission even if the ship survives.' },
+    conquest:   { cls:'warn', text:'⚠ Conquest: you must arrive with weapons remaining AND enough crew to fight. A weakened, unarmed force cannot conquer anything.' },
+    exploration:{ cls:'warn', text:'⚠ Exploration: without an astrolabe or full navigation kit, your maps will be too crude to count as a true discovery.' },
+    religion:   { cls:'warn', text:'⚜️ Religious Mission: you must make peaceful contact with local peoples. Arriving without encountering anyone — or only using force — means the mission failed.' },
+  };
+  const h = hints[purpose];
+  if (h) { el.textContent = h.text; el.className = 'supply-hint ' + h.cls; }
+  else   { el.textContent = ''; }
+}
+
+
+function getSponsorBudget() {
+  const sponsorKey = document.getElementById('sponsor') ? document.getElementById('sponsor').value : '';
+  const bonus = sponsorKey && SPONSORS[sponsorKey] ? SPONSORS[sponsorKey].bonusGold : 0;
+  return BASE_BUDGET + bonus;
+}
+
+function updateSponsor() {
+  const key = document.getElementById('sponsor').value;
+  const bonusEl = document.getElementById('sponsor-bonus');
+  const budgetEl = document.getElementById('budget-display');
+  if (!key || !SPONSORS[key]) {
+    bonusEl.style.display = 'none';
+    if (budgetEl) budgetEl.textContent = BASE_BUDGET + ' gold ducats';
+    updateGold();
+    return;
+  }
+  const sp = SPONSORS[key];
+  bonusEl.style.display = 'block';
+  bonusEl.innerHTML = `<strong>${sp.name}:</strong><br>
+    <span style="color:var(--ocean);">✦ ${sp.bonusDesc}</span><br>
+    <span style="color:var(--red-seal); margin-top:4px; display:block;">✗ ${sp.downside}</span>
+    <em style="font-size:0.78rem; color:var(--ink-faded); display:block; margin-top:4px;">${sp.historicalNote}</em>`;
+  // Apply free maps bonus
+  if (sp.bonusSupplies && sp.bonusSupplies.maps) {
+    document.getElementById('maps').value = sp.bonusSupplies.maps;
+  }
+  // Apply free trade goods bonus
+  if (sp.bonusSupplies && sp.bonusSupplies.trade) {
+    const tradeEl = document.getElementById('trade-qty');
+    const current = parseInt(tradeEl.textContent) || 0;
+    tradeEl.textContent = Math.max(current, sp.bonusSupplies.trade);
+  }
+  const total = getSponsorBudget();
+  if (budgetEl) budgetEl.textContent = total + ' gold ducats';
+  // Update gold remaining display
+  const el = document.getElementById('gold-remaining');
+  if (el) el.textContent = total;
+  updateGold();
+}
+
+function getGoldSpent() {
+  const nav = NAV_COSTS[document.getElementById('nav-tools').value] || 0;
+  const maps = MAP_COSTS[document.getElementById('maps').value] || 0;
+  const ship = SHIP_COSTS[document.getElementById('ship-type').value] || 55;
+  let supplies = 0;
+  for (const [k,v] of Object.entries(SUPPLY_COSTS)) {
+    supplies += v * (parseInt(document.getElementById(k+'-qty').textContent) || 0);
+  }
+  return nav + maps + ship + supplies;
+}
+
+function updateGold() {
+  const budget = getSponsorBudget();
+  const spent = getGoldSpent();
+  const remaining = budget - spent;
+  const el = document.getElementById('gold-remaining');
+  el.textContent = remaining;
+  el.classList.toggle('gold-low', remaining < 0);
+  document.getElementById('gold-warning').style.display = remaining < 0 ? 'block' : 'none';
+  return remaining;
+}
+
+function changeQty(supply, delta) {
+  const el = document.getElementById(supply+'-qty');
+  let val = parseInt(el.textContent) + delta;
+  val = Math.max(0, val);
+  el.textContent = val;
+  const remaining = updateGold();
+  if (remaining < 0) {
+    el.textContent = Math.max(0, val - 1);
+    updateGold();
+  }
+  state.supplies[supply] = parseInt(document.getElementById(supply+'-qty').textContent);
+  updateSupplyHints();
+}
+
+// Nav/maps/ship changes affect gold
+document.addEventListener('DOMContentLoaded', () => {
+  ['nav-tools','maps','ship-type','crew-size'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => { updateGold(); updateSupplyHints(); });
+  });
+  ['origin','destination'].forEach(id => {
+    document.getElementById(id).addEventListener('change', updateSupplyHints);
+  });
+  document.getElementById('sponsor').addEventListener('change', updateSponsor);
+  updateGold();
+  updatePurposeHint();
+});
+
+function updateRoute() {
+  const origin = document.getElementById('origin').value;
+  const dest = document.getElementById('destination').value;
+  if (!origin || !dest) return;
+
+  const key = getRouteKey(origin, dest);
+  const route = ROUTES[key];
+  if (!route) return;
+
+  // Check if this is a discovery route for the chosen year
+  const year = document.getElementById('sail-year').value;
+  const dests = DESTINATIONS_BY_YEAR[year] || [];
+  const destInfo = dests.find(d => d.value === dest);
+  const isDiscovery = destInfo && destInfo.discovery;
+
+  document.getElementById('route-card').classList.add('visible');
+  document.getElementById('route-name').textContent = isDiscovery
+    ? `${route.name} ⚠ UNCHARTED WATERS`
+    : route.name;
+  document.getElementById('route-dist').textContent = isDiscovery ? 'Unknown — no European has measured this' : route.dist;
+  document.getElementById('route-time').textContent = isDiscovery ? 'Unknown — you are sailing into the unknown' : route.time;
+  document.getElementById('route-diff').textContent = route.diff + (isDiscovery ? ' (+ uncharted hazards)' : '');
+
+  const tagEl = document.getElementById('hazard-tags');
+  let hazards = [...route.hazards];
+  if (isDiscovery) hazards.push('Uncharted Waters');
+  tagEl.innerHTML = hazards.map((h,i) => {
+    const lvl = route.hazardLevels[i] || 'high';
+    return `<span class="hazard-tag tag-${lvl}">${h}</span>`;
+  }).join('');
+
+  updateSupplyHints();
+}
+
+function launchVoyage() {
+  const origin = document.getElementById('origin').value;
+  const dest = document.getElementById('destination').value;
+  const year = document.getElementById('sail-year').value;
+  const shipName = document.getElementById('ship-name').value || 'La Desconocida';
+  const captain = document.getElementById('captain-name').value || 'The Captain';
+  const crewSize = parseInt(document.getElementById('crew-size').value);
+  const sponsorKey = document.getElementById('sponsor').value;
+
+  if (!year) { alert('Please choose a year of departure.'); return; }
+  if (!sponsorKey) { alert('Please choose a sponsoring nation or city-state.'); return; }
+  if (!origin || !dest) { alert('Please choose both a port of departure and a destination.'); return; }
+  if (origin === dest) { alert('Your departure and destination must be different ports.'); return; }
+  if (updateGold() < 0) { alert('You have overspent your budget. Please reduce your supplies or choose less expensive equipment.'); return; }
+
+  const key = getRouteKey(origin, dest);
+
+  // Check discovery status
+  const dests = DESTINATIONS_BY_YEAR[year] || [];
+  const destInfo = dests.find(d => d.value === dest);
+
+  state.routeKey = key;
+  state.crew = crewSize;
+  state.maxCrew = crewSize;
+  state.currentLeg = 0;
+  state.eventLog = [];
+  state.sailYear = year;
+  state.isDiscovery = !!(destInfo && destInfo.discovery);
+  state.sponsor = sponsorKey;
+  state.sponsorData = SPONSORS[sponsorKey] || null;
+
+  // Read supplies
+  for (const k of Object.keys(SUPPLY_COSTS)) {
+    state.supplies[k] = parseInt(document.getElementById(k+'-qty').textContent) || 0;
+  }
+  state.supplies.nav = document.getElementById('nav-tools').value;
+  state.supplies.maps = document.getElementById('maps').value;
+  state.supplies.ship = document.getElementById('ship-type').value;
+  state.shipName = shipName;
+  state.captain = captain;
+  state.purpose = document.getElementById('voyage-purpose').value;
+  state.fear = document.getElementById('fear-text').value;
+
+  const departDate = getVoyageDate(key, year, 0, ROUTES[key].legs);
+  playTransition(() => {
+    showPage('page-voyage');
+    startLeg();
+  }, `${departDate} — Setting sail!`);
+}
+
+// ============================================================
+// PHASE 2: VOYAGE
+// ============================================================
+
+function startLeg() {
+  const route = ROUTES[state.routeKey];
+  state.totalLegs = route.legs;
+
+  document.getElementById('voyage-title').textContent = `Voyage of the ${state.shipName}`;
+  document.getElementById('voyage-subtitle').textContent = `${route.name} · Captain ${state.captain}`;
+
+  // Show current date
+  updateVoyageDate();
+
+  // Build leg dots
+  const dotsEl = document.getElementById('leg-dots');
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < route.legs; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'leg-dot' + (i < state.currentLeg ? ' complete' : '') + (i === state.currentLeg ? ' active' : '');
+    dotsEl.appendChild(dot);
+  }
+
+  updateResourceBar();
+
+  // Generate the event for this leg
+  const event = generateEvent(state.currentLeg, route);
+  renderEvent(event);
+}
+
+function updateResourceBar() {
+  const s = state.supplies;
+  const fields = ['food','water','medicine','weapons','trade','parts'];
+  fields.forEach(f => {
+    document.getElementById('rv-'+f).textContent = s[f];
+    document.getElementById('res-'+f).classList.toggle('depleted', s[f] <= 0);
+  });
+  document.getElementById('rv-crew').textContent = state.crew;
+}
+
+function generateEvent(legIndex, route) {
+  const hazard = route.hazards[legIndex] || route.hazards[0];
+  const level = route.hazardLevels[legIndex] || 'med';
+  return getEventsForHazard(hazard, level, legIndex, route);
+}
+
+function getEventsForHazard(hazard, level, leg, route) {
+  const isLong = ["Extreme","Very Hard"].includes(route.diff);
+  const isShort = ["Easy","Easier"].includes(route.diff);
+
+  // Severity multiplier based on hazard level
+  // low → modest losses; med → standard; high → elevated losses on dangerous choices
+  // factor=3 on high (was 2) makes hard-route bad choices meaningfully punishing
+  const sevMod = level === 'high' ? 2 : level === 'low' ? 0 : 1;
+  // Helper: scale crew loss upward on high-level hazards
+  const scale = (base, factor=1) => {
+    if (level === 'high') return base + factor * 1.5 | 0;  // factor 1.5x on high (e.g. factor=2 → +3)
+    if (level === 'low')  return Math.max(0, base - 1);
+    return base;
+  };
+
+  const allEvents = [
+    // FOOD EVENTS
+    {
+      type: leg === 0 ? 'info' : 'danger',
+      title: "Food Stores Spoiling",
+      text: `After weeks at sea, you discover that several barrels of your food stores have gone bad — soaked through by seawater or eaten through by rats. Your cook reports the men are receiving smaller rations each day. Morale is dropping.`,
+      choices: [
+        { text: "Reduce rations now and push forward", cost: "food", costAmt: 1, crewLoss: scale(1), benefitText: "Conserves what you have", costText: `${scale(1)} crew member${scale(1)!==1?'s':''} too weak to work` },
+        { text: "Make landfall and resupply — if land is near", cost: "trade", costAmt: 1, crewLoss: 0, benefitText: "Restores food stores", costText: "Costs trade goods and time" },
+        { text: "Maintain full rations from remaining stores", cost: "food", costAmt: level==='high'?3:2, crewLoss: 0, benefitText: "Crew stays strong", costText: `Uses ${level==='high'?3:2} food units immediately` }
+      ],
+      require: null, tag: "resource"
+    },
+    // WATER EVENTS
+    {
+      type: 'danger',
+      title: "Water Casks Are Leaking",
+      text: `Your ship's carpenter reports a serious problem: several water casks below deck have cracked, and fresh water has been mixing with seawater and bilge. Without fresh water, your crew will die of thirst before food becomes a concern.`,
+      choices: [
+        { text: "Collect rainwater and ration strictly", cost: "water", costAmt: 1, crewLoss: 0, benefitText: "Recovers some water supply", costText: "Uses 1 water unit and takes time" },
+        { text: "Use spare wood to repair the casks", cost: "parts", costAmt: 1, crewLoss: 0, benefitText: "Stops the leak", costText: "Costs 1 parts unit" },
+        { text: "Distribute remaining water and find land quickly", cost: "water", costAmt: level==='high'?3:2, crewLoss: scale(2), benefitText: "Buys time", costText: `${scale(2)} crew collapse from thirst` }
+      ],
+      require: null, tag: "resource"
+    },
+    // STORM — severity scales sharply with level
+    {
+      type: 'danger',
+      title: hazard.includes("Storm") ? hazard : "Storm at Sea",
+      text: level === 'high'
+        ? `A catastrophic storm strikes — the worst your crew has ever seen. The mast cracks. Men are swept overboard in the dark. You cannot wait this out on deck; you can only try to survive it.`
+        : level === 'low'
+        ? `A squall blows in from the south — unpleasant, but nothing your crew hasn't handled before. Still, the rigging takes some damage and the men are shaken.`
+        : `A violent storm strikes without warning. Waves crash over the deck. The rigging snaps. Two men are swept overboard. You must decide how to respond in the chaos.`,
+      choices: [
+        { text: "Lower the sails and ride out the storm", cost: "none", costAmt: 0, crewLoss: scale(1), benefitText: "Protects the masts", costText: `${scale(1)} crew member${scale(1)!==1?'s':''} swept overboard` },
+        { text: "Hold course and fight through it", cost: "parts", costAmt: level==='high'?2:1, crewLoss: scale(3,2), benefitText: "Keeps you on schedule", costText: `Costs ${scale(3,2)} crew and ${level==='high'?2:1} parts` },
+        { text: "Lighten the ship by throwing cargo overboard", cost: "trade", costAmt: 1, crewLoss: scale(1), benefitText: "Ship handles better in the waves", costText: `Lose trade goods and ${scale(1)} crew` }
+      ],
+      require: null, tag: "decision"
+    },
+    // SCURVY
+    {
+      type: 'danger',
+      title: "Scurvy Spreading Through the Crew",
+      text: `It has been weeks without fresh fruit or vegetables. Your surgeon reports the first signs of scurvy: swollen gums, bleeding skin, and men too weak to climb the rigging. ${isLong ? "On a voyage this long, this was inevitable." : "Without treatment, it will spread."} The cause is unknown to your crew — they only know that it kills.`,
+      choices: [
+        { text: "Use medicine stores to treat the worst cases", cost: "medicine", costAmt: 1, crewLoss: scale(2), benefitText: "Slows the spread", costText: `Costs 1 medicine and ${scale(2)} crew` },
+        { text: "Find a tropical island to gather fresh food", cost: "food", costAmt: -1, crewLoss: scale(3), benefitText: "Fresh food helps some recover", costText: `${scale(3)} crew die before you find land` },
+        { text: "Press on — many will die but the voyage continues", cost: "none", costAmt: 0, crewLoss: Math.ceil(state.crew * (level==='high'?0.18:level==='low'?0.07:0.12)), benefitText: "No resources spent", costText: `Lose ${Math.ceil(state.crew * (level==='high'?0.18:level==='low'?0.07:0.12))} crew to disease` }
+      ],
+      require: null, tag: "resource"
+    },
+    // MUTINY
+    {
+      type: 'danger',
+      title: "Mutiny Brewing Below Decks",
+      text: `Your officers come to you in secret: the men are afraid. They have been at sea for months, the food is running low, and they have no idea where they are. Several sailors are talking openly about turning the ship around. Magellan faced this same situation in 1520 — he had the ringleaders executed.`,
+      choices: [
+        { text: "Increase rations to restore morale", cost: "food", costAmt: level==='high'?3:2, crewLoss: 0, benefitText: "Mutiny fades away", costText: `Costs ${level==='high'?3:2} food units` },
+        { text: "Call a meeting and explain the route honestly", cost: "none", costAmt: 0, crewLoss: level==='high'?1:0, benefitText: "Some trust you; others still fearful", costText: level==='high'?"High tension — 1 crew lost in the argument":"Modest risk — may not work" },
+        { text: "Make an example of the ringleaders", cost: "none", costAmt: 0, crewLoss: scale(2), benefitText: "Order is restored immediately", costText: `${scale(2)} crew punished and lost` }
+      ],
+      require: null, tag: "decision"
+    },
+    // PIRATES
+    {
+      type: 'danger',
+      title: "Pirates on the Horizon",
+      text: level === 'high'
+        ? `A fleet of pirate ships closes fast — three vessels, heavily armed. They have clearly done this before. Your small crew cannot outfight them and may not outrun them.`
+        : `Your lookout spots a sail on the horizon — coming fast, flying no flag. These are likely pirates or privateers, preying on ships like yours.`,
+      choices: [
+        { text: "Prepare cannons and fight them off", cost: "weapons", costAmt: 1, crewLoss: scale(4,2), benefitText: "If you drive them off, you keep everything", costText: `Costs weapons and ${scale(4,2)} crew in the fight` },
+        { text: "Offer trade goods to buy them off", cost: "trade", costAmt: level==='high'?3:2, crewLoss: 0, benefitText: "They take the goods and leave", costText: `Costs ${level==='high'?3:2} trade units` },
+        { text: "Run before the wind — use the ship's speed", cost: "none", costAmt: 0, crewLoss: level==='high'?3:0, benefitText: "Escape without a fight", costText: level==='high'?"They catch you — 3 crew lost before you escape":"Risky — if they're faster, it's worse" }
+      ],
+      require: null, tag: "decision"
+    },
+    // INDIGENOUS ENCOUNTER
+    {
+      type: 'opportunity',
+      title: "Contact with Local Peoples",
+      text: `Your ships reach an inhabited coastline. Canoes approach — the local people seem curious, not hostile. They carry fruits, fish, and fresh water. How you treat this first contact will determine whether you resupply safely or face conflict.`,
+      choices: [
+        { text: "Offer trade goods and approach peacefully", cost: "trade", costAmt: 1, crewLoss: -2, benefitText: "They trade food and water with you", costText: "Costs 1 trade unit — but you gain supplies" },
+        { text: "Send an armed landing party to resupply by force", cost: "weapons", costAmt: 1, crewLoss: scale(3), benefitText: "You take what you need", costText: `${scale(3)} crew die in the conflict` },
+        { text: "Observe from the ships and sail on", cost: "none", costAmt: 0, crewLoss: 0, benefitText: "No risk, no reward", costText: "Miss the chance to resupply" }
+      ],
+      require: null, tag: "decision"
+    },
+    // SHIP DAMAGE
+    {
+      type: 'danger',
+      title: "Hull Damage — Taking on Water",
+      text: level === 'high'
+        ? `A grinding crash in the night. You've struck something — a reef, perhaps, or submerged wreckage. Water is pouring into the hold. The carpenter says you have hours, not days, before it becomes critical.`
+        : `Your ship strikes an uncharted reef. The carpenter reports a crack below the waterline. Water is slowly entering the hold. Without repairs, the ship will become sluggish.`,
+      choices: [
+        { text: "Emergency repairs using spare timber and rope", cost: "parts", costAmt: level==='high'?3:2, crewLoss: 0, benefitText: "Ship is seaworthy again", costText: `Costs ${level==='high'?3:2} parts units` },
+        { text: "Pump out water continuously and limp forward", cost: "none", costAmt: 0, crewLoss: scale(4,2), benefitText: "Keeps moving without parts", costText: `${scale(4,2)} crew exhausted; risk of sinking` },
+        { text: "Abandon ship and crowd onto remaining vessels", cost: "none", costAmt: 0, crewLoss: scale(6,2), benefitText: "No material cost", costText: `Lose ${scale(6,2)} crew in the chaos of transfer` }
+      ],
+      require: null, tag: "resource"
+    },
+    // GETTING LOST
+    {
+      type: 'danger',
+      title: "Lost at Sea — No Landmarks",
+      text: `Days have passed without a recognizable star or coastline. Your pilot is uncertain of your position. ${state.supplies.nav === 'basic' ? "With only a compass and dead reckoning, you have no way to find your latitude." : "Even with your astrolabe, cloud cover has made star sightings impossible for a week."}`,
+      choices: [
+        { text: "Follow the birds — they fly toward land", cost: "food", costAmt: 1, crewLoss: scale(1), benefitText: "Find a reference point eventually", costText: `Takes time; lose 1 food and ${scale(1)} crew` },
+        { text: "Trust your charts and hold the course", cost: "none", costAmt: 0, crewLoss: level==='high'?2:0, benefitText: "Your charts may be right", costText: level==='high'?"Charts prove wrong — 2 crew lost to panic":"Risk of drifting further off course" },
+        { text: "Ask the crew what they think — some are experienced", cost: "none", costAmt: 0, crewLoss: 0, benefitText: "Old sailors' knowledge may help", costText: "Low risk, uncertain reward" }
+      ],
+      require: null, tag: "decision"
+    },
+    // ICEBERGS (North Atlantic only)
+    {
+      type: 'danger',
+      title: "Icebergs in the Night",
+      text: `The temperature has dropped sharply. Your lookout reports massive blocks of ice in the water ahead — some as large as cathedrals. The sky is clear and the stars bright, but the ice is nearly invisible at night.`,
+      choices: [
+        { text: "Slow down and post extra lookouts through the night", cost: "none", costAmt: 0, crewLoss: scale(1), benefitText: "Navigate safely through the ice", costText: `${scale(1)} crew member${scale(1)!==1?'s':''} fall ill from cold` },
+        { text: "Change course south to avoid the ice belt", cost: "food", costAmt: 1, crewLoss: 0, benefitText: "Safer route but longer", costText: "Costs 1 food unit for extra weeks" },
+        { text: "Press on at full sail", cost: "parts", costAmt: level==='high'?3:2, crewLoss: scale(5,2), benefitText: "Fast — if you make it", costText: `High risk: ${scale(5,2)} crew lost, ${level==='high'?3:2} parts damaged` }
+      ],
+      require: null, tag: "decision"
+    }
+  ];
+
+  // Helper to find an event safely by partial title match
+  const findEvent = (keyword) => allEvents.find(e => e.title.toLowerCase().includes(keyword.toLowerCase()));
+
+  // Build a weighted pool — start with all events, then prepend relevant ones
+  let pool = [...allEvents];
+
+  // Remove iceberg event unless this is a North Atlantic route
+  if (!hazard.includes("Iceberg")) {
+    pool = pool.filter(e => !e.title.includes("Iceberg"));
+  }
+
+  // Prepend hazard-relevant events so they appear more often
+  const storm = findEvent("Storm");
+  const scurvy = findEvent("Scurvy");
+  const mutiny = findEvent("Mutiny");
+  const pirates = findEvent("Pirates");
+  const iceberg = findEvent("Iceberg");
+
+  if (hazard.includes("Storm") && storm) pool = [storm, storm, ...pool];
+  if ((hazard.includes("Scurvy") || isLong) && scurvy) pool = [scurvy, scurvy, ...pool];
+  if ((hazard.includes("Mutiny") || isLong) && mutiny) pool = [mutiny, ...pool];
+  if ((hazard.includes("Pirates") || hazard.includes("Barbary")) && pirates) pool = [pirates, pirates, ...pool];
+  if (hazard.includes("Iceberg") && iceberg) pool = [iceberg, iceberg, ...pool];
+
+  // Remove already-used event titles to avoid repetition
+  const usedTitles = state.eventLog.map(l => {
+    const text = typeof l === 'string' ? l : (l.text || '');
+    const match = text.match(/^([^:]+):/);
+    return match ? match[1].trim() : '';
+  });
+  const dedupedPool = pool.filter(e => !usedTitles.includes(e.title));
+
+  // If deduplication emptied the pool, fall back to full pool
+  const finalPool = dedupedPool.length > 0 ? dedupedPool : [...allEvents];
+
+  return finalPool[Math.floor(Math.random() * finalPool.length)];
+}
+
+function renderEvent(event) {
+  // Safety net — should never happen, but prevents a blank screen if event generation fails
+  if (!event || !event.type) {
+    const fallbackEvents = [
+      { type:'danger', title:'Rough Seas', text:'The winds have turned against you and the crew is restless.', choices:[
+        { text:'Maintain course', cost:'none', costAmt:0, crewLoss:1, benefitText:'Push through', costText:'1 crew falls ill' },
+        { text:'Reduce sail and wait it out', cost:'food', costAmt:1, crewLoss:0, benefitText:'Safer', costText:'Costs 1 food' },
+        { text:'Find a sheltered cove', cost:'none', costAmt:0, crewLoss:0, benefitText:'Rest the crew', costText:'Loses time' }
+      ]}
+    ];
+    event = fallbackEvents[0];
+  }
+  const container = document.getElementById('event-container');
+  const legNames = ["Leg 1", "Leg 2", "Leg 3"];
+
+  let html = `
+    <div class="event-box ${event.type}">
+      <div class="event-title">${legNames[state.currentLeg]}: ${event.title}</div>
+      <div class="event-text">${event.text}</div>
+      <div class="choice-grid">
+  `;
+
+  event.choices.forEach((choice, i) => {
+    const needsSupply = choice.cost !== 'none' && choice.costAmt > 0;
+    const cantAfford = needsSupply && (state.supplies[choice.cost] || 0) === 0;
+    const costLabel = needsSupply
+      ? `Costs: ${choice.costAmt} ${choice.cost} unit${choice.costAmt > 1 ? 's':''}`
+      : choice.crewLoss > 0 ? `Costs: ${choice.crewLoss} crew` : '';
+    const emptyWarning = cantAfford
+      ? `<span class="choice-cost">⚠ You have no ${choice.cost} — choosing this will cost 3 extra crew</span>`
+      : choice.crewLoss > 0 ? `<span class="choice-cost">⚠ ${choice.crewLoss} crew at risk</span>` : '';
+
+    // Sponsor-specific choice warnings
+    let sponsorWarning = '';
+    const sp = state.sponsorData;
+    if (sp) {
+      const isContact = event.title.toLowerCase().includes('contact') || event.title.toLowerCase().includes('peoples');
+      const isPirate  = event.title.toLowerCase().includes('pirate');
+      const isMutiny  = event.title.toLowerCase().includes('mutiny');
+      const isScurvy  = event.title.toLowerCase().includes('scurvy');
+      if (sp.forcedContact && isContact && i === 2) {
+        sponsorWarning = `<span class="choice-cost">⚠ Castile: your sponsor demands contact — sailing on without engaging will anger the Crown</span>`;
+      }
+      if (sp.noFlight && isPirate && i === 2) {
+        sponsorWarning = `<span class="choice-cost">⚠ No royal flag: pirates won't let a private ship run — this choice costs 3 crew instead</span>`;
+      }
+      if (sp.mutinyRisk && isMutiny && i === 2) {
+        sponsorWarning = `<span class="choice-cost">⚠ Genoa crew: your mercenary sailors react badly to punishment — +2 extra crew lost</span>`;
+      }
+      if (sp.pirateTarget && isPirate && i === 1) {
+        sponsorWarning = `<span class="choice-cost">⚠ Venice reputation: pirates demand ${choice.costAmt + 1} trade goods instead of ${choice.costAmt}</span>`;
+      }
+      if (sp.scurvyPenalty && isScurvy) {
+        sponsorWarning = `<span class="choice-cost">⚠ English provisions: poor rations mean +1 extra crew lost to scurvy</span>`;
+      }
+    }
+
+    html += `
+      <button class="choice-btn ${cantAfford ? 'choice-empty' : ''}" onclick="makeChoice(${i}, event)">
+        ${choice.text}
+        ${choice.benefitText ? `<span class="choice-benefit">✦ ${choice.benefitText}</span>` : ''}
+        ${costLabel ? `<span class="choice-cost">⚠ ${costLabel}</span>` : ''}
+        ${emptyWarning}
+        ${sponsorWarning}
+      </button>
+    `;
+  });
+
+  html += `</div></div>`;
+
+  container.innerHTML = html;
+  container.dataset.event = JSON.stringify(event);
+}
+
+function makeChoice(choiceIndex, ev) {
+  const event = JSON.parse(document.getElementById('event-container').dataset.event);
+  const choice = event.choices[choiceIndex];
+
+  // Apply supply costs (positive = spend, negative = gain)
+  // Bug 5 fix: if player picks an option requiring a supply they have 0 of,
+  // apply an improvisation penalty (they tried, but had nothing to work with)
+  // Scaled by crew size: larger crews suffer more from the same shortfall
+  let improvisationPenalty = 0;
+  if (choice.cost !== 'none' && choice.costAmt > 0) {
+    const current = state.supplies[choice.cost] || 0;
+    if (current === 0) {
+      improvisationPenalty = 3;
+      state.eventLog.push(`No ${choice.cost} available — improvised at cost of 3 crew.`);
+    }
+    state.supplies[choice.cost] = Math.max(0, current - choice.costAmt);
+  } else if (choice.cost !== 'none' && choice.costAmt < 0) {
+    // Negative costAmt = gain a supply
+    state.supplies[choice.cost] = (state.supplies[choice.cost] || 0) + Math.abs(choice.costAmt);
+  }
+
+  // Apply passive resource drain per leg
+  const route = ROUTES[state.routeKey];
+  const drain = getDrain(route, state.currentLeg);
+  state.supplies.food = Math.max(0, state.supplies.food - drain.food);
+  state.supplies.water = Math.max(0, state.supplies.water - drain.water);
+
+  // Crew change (positive = loss, negative = gain from good encounter)
+  let crewChange = typeof choice.crewLoss === 'number' ? choice.crewLoss : 0;
+
+  // Apply sponsor buffs and downsides
+  if (state.sponsorData && crewChange > 0) {
+    const eventTitle = event.title.toLowerCase();
+    // Buffs
+    if (state.sponsorData.hullProtection && (eventTitle.includes('hull') || eventTitle.includes('storm'))) {
+      crewChange = Math.max(0, crewChange - 1);
+    }
+    if (state.sponsorData.coldWeather && (eventTitle.includes('iceberg') || eventTitle.includes('storm') || eventTitle.includes('north'))) {
+      crewChange = Math.max(0, crewChange - 1);
+    }
+    if (state.sponsorData.navBonus && eventTitle.includes('lost')) {
+      crewChange = Math.max(0, crewChange - 1);
+    }
+    // Downsides
+    if (state.sponsorData.mutinyRisk && eventTitle.includes('mutiny') && choiceIndex === 2) {
+      // Genoa: punishing ringleaders costs +2 extra crew
+      crewChange += 2;
+      state.eventLog.push({ date: state.currentDate, text: `Genoa crew penalty: your cheap mercenary crew reacted badly to punishment — 2 extra men lost.` });
+    }
+    if (state.sponsorData.scurvyPenalty && eventTitle.includes('scurvy')) {
+      crewChange += 1;
+      state.eventLog.push({ date: state.currentDate, text: `English provisioning: poor-quality rations worsened the scurvy — 1 extra crew lost.` });
+    }
+    // Privateer: "run" option from pirates costs 3 crew instead of 0
+    if (state.sponsorData.noFlight && eventTitle.includes('pirate') && choiceIndex === 2) {
+      crewChange += 3;
+      state.eventLog.push({ date: state.currentDate, text: `No royal flag: pirates overtook your ship before you could escape — 3 crew lost.` });
+    }
+    // Castile: "sail on" from contact event costs 2 crew (Crown punishment for ignoring conversion duty)
+    if (state.sponsorData.forcedContact && (eventTitle.includes('contact') || eventTitle.includes('peoples')) && choiceIndex === 2) {
+      crewChange += 2;
+      state.eventLog.push({ date: state.currentDate, text: `Crown of Castile: sailing past without contact violates your charter — 2 crew reassigned to punishment detail.` });
+    }
+  }
+  // Portugal trade toll: loses 1 trade mid-voyage (applied once at midpoint)
+  if (state.sponsorData && state.sponsorData.tradeToll && !state.tradeTollPaid && state.currentLeg === Math.floor(state.totalLegs / 2)) {
+    state.tradeTollPaid = true;
+    if (state.supplies.trade > 0) {
+      state.supplies.trade = Math.max(0, state.supplies.trade - 1);
+      state.eventLog.push({ date: state.currentDate, text: `Portugal Crown toll: 1 trade goods unit claimed as the Crown's tax on your cargo.` });
+    }
+  }
+
+  const totalCrewLoss = Math.max(0, crewChange) + improvisationPenalty;
+  if (crewChange < 0 && improvisationPenalty === 0) {
+    // Pure crew gain
+    state.crew = Math.min(state.maxCrew, state.crew + Math.abs(crewChange));
+  } else {
+    state.crew = Math.max(0, state.crew - totalCrewLoss);
+  }
+  const crewLoss = totalCrewLoss;
+
+  // Log
+  const logMsg = { date: state.currentDate, text: `${event.title}: Chose "${choice.text}" — ${crewLoss > 0 ? crewLoss + ' crew lost' : crewChange < 0 ? Math.abs(crewChange) + ' crew recovered' : 'no crew lost'}.` };
+  state.eventLog.push(logMsg);
+
+  updateResourceBar();
+  state.currentLeg++;
+
+  // Starvation/thirst: historically devastating — raised from 8%/10% to 13%/16%
+  // Running out of food or water should feel like a genuine crisis, not a minor setback
+  if (state.supplies.food === 0 && state.crew > 0) {
+    const starvationLoss = Math.max(2, Math.ceil(state.crew * 0.13));
+    state.crew = Math.max(0, state.crew - starvationLoss);
+    state.eventLog.push({ date: state.currentDate, text: `Starvation: Food stores exhausted — ${starvationLoss} crew perished.` });
+    updateResourceBar();
+  }
+  if (state.supplies.water === 0 && state.crew > 0) {
+    const thirstLoss = Math.max(2, Math.ceil(state.crew * 0.16));
+    state.crew = Math.max(0, state.crew - thirstLoss);
+    state.eventLog.push({ date: state.currentDate, text: `Thirst: Fresh water gone — ${thirstLoss} crew died.` });
+    updateResourceBar();
+  }
+
+  // Check if voyage is over
+  if (state.crew <= 0) {
+    playTransition(() => endVoyage("catastrophic"), 'All hands lost...');
+    return;
+  }
+
+  if (state.currentLeg >= state.totalLegs) {
+    const crewPct = state.crew / state.maxCrew;
+    const route = ROUTES[state.routeKey];
+    // Tiered success thresholds by difficulty:
+    // Easy/Moderate: >72% to succeed (only 28% crew loss allowed — gentle)
+    // Hard: >80% to succeed (only 20% loss — 2-leg routes need a tighter bar to be meaningful)
+    // Very Hard: >72% (3 legs of attrition does the work already)
+    // Extreme: >68% (slightly easier bar — just surviving Magellan's route is an achievement)
+    const thresholds = { Easy:0.72, Easier:0.72, Moderate:0.72, Hard:0.80, "Very Hard":0.72, Extreme:0.68 };
+    const successThresh = thresholds[route.diff] || 0.72;
+    const status = crewPct > successThresh ? "success" : crewPct > 0.45 ? "partial" : "pyrrhic";
+    const destDate = getVoyageDate(state.routeKey, state.sailYear, state.totalLegs, state.totalLegs);
+    playTransition(() => endVoyage(status), `${destDate} — Land sighted!`);
+  } else {
+    const route = ROUTES[state.routeKey];
+    const daysByDiff = { Easy:10, Easier:20, Moderate:50, Hard:100, "Very Hard":300, Extreme:500 };
+    const totalDays = daysByDiff[route.diff] || 60;
+    const daysPerLeg = Math.floor(totalDays / state.totalLegs);
+    playTransition(() => startLeg(), `${daysPerLeg} days pass at sea...`);
+  }
+}
+
+function getDrain(route, leg) {
+  // Base drain per leg, scaled by route difficulty
+  // 0.28 multiplier calibrated so: short routes are forgiving, India is hard but winnable,
+  // Spice Islands/China are nearly impossible — historically accurate
+  const multipliers = { Easy: 0.5, Easier: 0.6, Moderate: 1, Hard: 1.4, "Very Hard": 1.8, Extreme: 2.2 };
+  const m = multipliers[route.diff] || 1;
+
+  // Crew-size multiplier: more mouths = more food & water consumed per leg
+  // 30 crew = 1.0 (baseline), 60 crew = 1.3, 100 crew = 1.6
+  // Not linear — larger crews were provisioned more efficiently, but still cost significantly more
+  const crewMult = state.crew <= 30 ? 1.0 : state.crew <= 60 ? 1.3 : 1.6;
+  // Hard routes use a higher drain factor: 2-leg voyages otherwise can't pressure supplies
+  // enough to make provisioning decisions meaningful. VH/Extreme are fine — 3+ legs do the work.
+  const drainFactor = route.diff === 'Hard' ? 0.50 : 0.28;
+
+  const rawFood  = route.baseFood  / route.legs * m * drainFactor * crewMult;
+  const rawWater = route.baseWater / route.legs * m * drainFactor * crewMult;
+  return {
+    food:  rawFood  >= 0.25 ? Math.ceil(rawFood)  : 0,
+    water: rawWater >= 0.25 ? Math.ceil(rawWater) : 0
+  };
+}
+
+// ============================================================
+// PHASE 3: OUTCOME
+// ============================================================
+
+function buildRichNarrative(status, route, destName, crewLost) {
+  const ship = state.shipName;
+  const captain = state.captain;
+  const year = state.sailYear || '1492';
+  const purpose = state.purpose;
+  const originKey = document.getElementById('origin').value;
+  const originNames = { seville:'Seville, Spain', lisbon:'Lisbon, Portugal', genoa:'Genoa, Italy', venice:'Venice, Italy', london:'Bristol, England', cadiz:'Cádiz, Spain' };
+  const originName = originNames[originKey] || 'port';
+
+  // Extract event titles from log (the things that actually happened)
+  const logTexts = state.eventLog.map(e => typeof e === 'string' ? e : e.text);
+  const hadStorm    = logTexts.some(t => t.toLowerCase().includes('storm'));
+  const hadScurvy   = logTexts.some(t => t.toLowerCase().includes('scurvy'));
+  const hadMutiny   = logTexts.some(t => t.toLowerCase().includes('mutiny'));
+  const hadPirates  = logTexts.some(t => t.toLowerCase().includes('pirate'));
+  const hadIceberg  = logTexts.some(t => t.toLowerCase().includes('iceberg'));
+  const hadContact  = logTexts.some(t => t.toLowerCase().includes('indigenous') || t.toLowerCase().includes('contact'));
+  const hadHull     = logTexts.some(t => t.toLowerCase().includes('hull'));
+  const hadFood     = logTexts.some(t => t.toLowerCase().includes('food stores') || t.toLowerCase().includes('spoiling'));
+  const hadWater    = logTexts.some(t => t.toLowerCase().includes('water casks'));
+  const hadLost     = logTexts.some(t => t.toLowerCase().includes('lost at sea'));
+  const starved     = logTexts.some(t => t.startsWith('Starvation'));
+  const thirsted    = logTexts.some(t => t.startsWith('Thirst'));
+
+  // Build event sentences — 2-3 specific things that happened
+  const eventSentences = [];
+
+  if (hadStorm) {
+    const resolved = state.eventLog.find(e => {
+      const t = typeof e==='string'?e:e.text;
+      return t.toLowerCase().includes('storm');
+    });
+    const choiceText = resolved ? resolved.text.match(/Chose "([^"]+)"/)?.[1] : null;
+    if (choiceText && choiceText.toLowerCase().includes('lower')) eventSentences.push(`When a violent storm struck, the crew lowered the sails and rode out the waves — a harrowing night that cost them dearly but saved the masts.`);
+    else if (choiceText && choiceText.toLowerCase().includes('cargo')) eventSentences.push(`During a fierce storm, cargo was thrown overboard to stabilize the ship — trade goods lost to the sea, but the hull survived.`);
+    else eventSentences.push(`A sudden storm battered the <em>${ship}</em>, and Captain <em>${captain}</em> ordered the crew to fight straight through it. They paid for that decision in lives.`);
+  }
+
+  if (hadScurvy) {
+    eventSentences.push(`Scurvy spread through the lower decks — men's gums bleeding, teeth loosening, too weak to climb the rigging. ${hadFood ? "With food stores already stretched thin, there was nothing to be done but push on." : "It was a grim reminder that the ocean offers no pharmacies."}`);
+  }
+
+  if (hadMutiny) {
+    const resolved = state.eventLog.find(e => { const t = typeof e==='string'?e:e.text; return t.toLowerCase().includes('mutiny'); });
+    const choiceText = resolved ? resolved.text.match(/Chose "([^"]+)"/)?.[1] : null;
+    if (choiceText && choiceText.toLowerCase().includes('ration')) eventSentences.push(`Near mutiny broke out over dwindling rations. Captain <em>${captain}</em> addressed the crew personally, promising a fairer share of food — and the rebellion quieted, at least for now.`);
+    else eventSentences.push(`The crew came within hours of mutiny. Harsh words were exchanged, and two sailors had to be confined to the hold. It is a testament to the captain's authority — or luck — that they sailed on.`);
+  }
+
+  if (hadPirates) {
+    eventSentences.push(`A pirate vessel was sighted on the horizon. What followed was tense — whether they fought, negotiated, or simply outsailed the threat, it cost the <em>${ship}</em> time and resources she could ill afford.`);
+  }
+
+  if (hadIceberg) {
+    eventSentences.push(`Ice was spotted off the bow — towering blue-white walls grinding through grey seas. The crew had never seen anything like it. They navigated carefully, but the cold took its toll.`);
+  }
+
+  if (hadContact) {
+    const resolved = state.eventLog.find(e => { const t = typeof e==='string'?e:e.text; return t.toLowerCase().includes('indigenous')||t.toLowerCase().includes('contact'); });
+    const choiceText = resolved ? resolved.text.match(/Chose "([^"]+)"/)?.[1] : null;
+    if (choiceText && choiceText.toLowerCase().includes('trade')) eventSentences.push(`When they encountered a local people along the coast, Captain <em>${captain}</em> ordered trade goods brought up from the hold — cloth, mirrors, bells. The exchange was cautious, but peaceful.`);
+    else if (choiceText && choiceText.toLowerCase().includes('weapon')) eventSentences.push(`The encounter with local peoples did not go well. Armed men were sent ashore first — a decision that turned a potential alliance into bloodshed.`);
+    else eventSentences.push(`They encountered people on an unfamiliar shore who had never seen a European ship. Neither side fully understood the other. The meeting passed without disaster, but left questions that couldn't be answered.`);
+  }
+
+  if (hadHull) {
+    eventSentences.push(`The ship took on hull damage — seawater seeping through cracked timber with every wave. The crew worked through the night making repairs. Those without spare parts had to improvise with what they had, or pray the sea stayed calm.`);
+  }
+
+  if (hadLost) {
+    eventSentences.push(`For several days, the navigator had no certainty of their position. Stars hidden by cloud, landmarks unknown. They drifted more than sailed. When they finally found their bearings, it was a relief that borders on miracle.`);
+  }
+
+  if (starved) eventSentences.push(`When the food ran out entirely, the crew began to die. Not from battle, not from storms — from starvation. Pigafetta described Magellan's men eating rats, sawdust, and boiled ox-hide. This crew knew what that felt like.`);
+  if (thirsted) eventSentences.push(`The water casks ran dry. A person can survive weeks without food, but only days without water. The sea surrounded them on all sides, and not a drop was drinkable.`);
+
+  // Take 2-3 most interesting events max
+  const usedEvents = eventSentences.slice(0, 3).join(' ');
+
+  // Purpose framing
+  const purposeOpener = {
+    trade:     `The <em>${ship}</em> had left ${originName} in ${year} with a merchant's purpose: find new markets, fill the hold, return rich.`,
+    conquest:  `The <em>${ship}</em> had departed ${originName} in ${year} under orders to claim new lands for the Crown — to plant a flag where no European flag had flown.`,
+    exploration:`The <em>${ship}</em> had sailed from ${originName} in ${year} with charts and instruments, hoping to map what no map yet showed.`,
+    religion:  `The <em>${ship}</em> had left ${originName} in ${year} carrying not only supplies, but scripture — Captain <em>${captain}</em> had sworn to bring the Christian faith to new peoples.`
+  }[purpose] || `The <em>${ship}</em> departed ${originName} in ${year}.`;
+
+  // Outcome closing paragraph
+  const discoveryLine = state.isDiscovery ? ` <strong>No European had ever reached these shores before.</strong> Whatever happened next, Captain <em>${captain}</em>'s name would be written into history.` : '';
+
+  let closing = '';
+  if (status === 'success') {
+    closing = crewLost === 0
+      ? ` Remarkably, not a single sailor was lost. The <em>${ship}</em> arrived at ${destName} with holds intact and crew healthy — an outcome rare enough that future captains would speak of it with envy.${discoveryLine}`
+      : ` ${crewLost} sailor${crewLost===1?'':'s'} did not make it home. Their names were recorded in the log. The rest arrived at ${destName} with enough left to call the voyage a success — which, in this era, is no small thing.${discoveryLine}`;
+  } else if (status === 'partial') {
+    closing = ` The <em>${ship}</em> reached ${destName}, but at a cost that is hard to justify. Of the ${state.maxCrew} who sailed, only ${state.crew} survived. The voyage was complete — but incomplete in ways that numbers cannot capture.${discoveryLine}`;
+  } else if (status === 'pyrrhic') {
+    closing = ` When the <em>${ship}</em> finally sighted ${destName}, there were barely enough hands to drop anchor. ${crewLost} had died. Those who remained were too exhausted to celebrate. This is what Magellan's survivors looked like when they staggered back to Seville in 1522.${discoveryLine}`;
+  } else {
+    closing = ` The <em>${ship}</em> never reached ${destName}. ${state.crew <= 0 ? `All ${state.maxCrew} crew were lost. Not one survived to tell the story.` : `With only ${state.crew} surviving, Captain <em>${captain}</em> was forced to turn back. History is full of voyages that simply vanished — this nearly became one of them.`}`;
+  }
+
+  return `${purposeOpener} ${usedEvents} ${closing}`.trim().replace(/\s+/g, ' ');
+}
+
+// ============================================================
+// PURPOSE EVALUATION
+// Checks whether the voyage's stated purpose was actually achieved.
+// Can downgrade (trade/conquest/religion) or upgrade (exploration) the status.
+// ============================================================
+
+function evaluatePurpose(status) {
+  const purpose = state.purpose;
+  const crew    = state.crew;
+  const maxCrew = state.maxCrew;
+  const crewPct = crew / maxCrew;
+  const supplies = state.supplies;
+  const logTexts = state.eventLog.map(e => typeof e === 'string' ? e : e.text);
+
+  // Check whether a contact event appeared in the log at all
+  const hadAnyContact = logTexts.some(t =>
+    t.toLowerCase().includes('contact') || t.toLowerCase().includes('indigenous')
+  );
+  const hadPeacefulContact = logTexts.some(t =>
+    (t.toLowerCase().includes('contact') || t.toLowerCase().includes('indigenous')) &&
+    (t.toLowerCase().includes('trade goods') || t.toLowerCase().includes('peaceful') || t.toLowerCase().includes('exchange'))
+  );
+  const hadViolentContact = logTexts.some(t =>
+    (t.toLowerCase().includes('contact') || t.toLowerCase().includes('indigenous')) &&
+    (t.toLowerCase().includes('armed') || t.toLowerCase().includes('force') || t.toLowerCase().includes('conflict') || t.toLowerCase().includes('bloodshed'))
+  );
+
+  const downgrade = (s) => s === 'success' ? 'partial' : s === 'partial' ? 'pyrrhic' : 'pyrrhic';
+  const upgrade   = (s) => s === 'pyrrhic' ? 'partial' : s === 'partial' ? 'success' : 'success';
+
+  let purposeResult = { status, note: null, failed: false };
+
+  if (purpose === 'trade') {
+    if (supplies.trade === 0) {
+      purposeResult.status = downgrade(status);
+      purposeResult.failed = true;
+      purposeResult.note = `Your holds were empty when you arrived. Trade requires goods to sell — merchants who returned with nothing faced ruin and debtor's prison. Arriving safely is not enough.`;
+    } else if (supplies.trade === 1) {
+      // Soft warning — status unchanged but narrative notes thin margin
+      purposeResult.note = `You arrived with only 1 trade unit remaining. The merchants who funded this voyage will not be pleased. Future expeditions may be harder to finance.`;
+    }
+  }
+
+  else if (purpose === 'conquest') {
+    const noWeapons  = supplies.weapons === 0;
+    const tooFewCrew = crewPct < 0.50;
+    if (noWeapons || tooFewCrew) {
+      purposeResult.status = downgrade(status);
+      purposeResult.failed = true;
+      if (noWeapons && tooFewCrew) {
+        purposeResult.note = `You arrived without weapons and with barely half your crew. Conquest requires soldiers and arms. The locals watched your exhausted, unarmed sailors stagger ashore and had nothing to fear.`;
+      } else if (noWeapons) {
+        purposeResult.note = `You arrived with no weapons remaining. Without arms, your crew could not enforce the Crown's claim. A flag planted by an unarmed expedition means nothing.`;
+      } else {
+        purposeResult.note = `Less than half your crew survived. You reached the destination, but not with enough force to hold it. Conquest requires an army, not survivors.`;
+      }
+    } else if (crewPct < 0.65) {
+      // Soft warning — status unchanged
+      purposeResult.note = `You arrived with a weakened force. The Crown's claim may be contested — your soldiers are too few to hold the territory without reinforcements.`;
+    }
+  }
+
+  else if (purpose === 'exploration') {
+    const goodNav = state.supplies && (state.supplies.nav === 'astrolabe' || state.supplies.nav === 'full');
+    if (state.isDiscovery && goodNav) {
+      // Discovery + proper instruments = possible upgrade, BUT only if crew > 55%
+      // (you can't claim to have charted new waters if barely anyone survived to write it down)
+      if (status === 'partial' && crewPct > 0.55) {
+        purposeResult.status = upgrade(status);
+        purposeResult.note = `You charted waters no European had ever mapped. Despite the hardships, your instruments were precise enough to create charts that will guide future voyages. This is what exploration means.`;
+      } else if (status === 'partial' && crewPct <= 0.55) {
+        purposeResult.note = `You reached uncharted waters, but too few survived to fully document the route. The charts you bring back are incomplete — useful, but not the breakthrough you hoped for.`;
+      } else if (status === 'pyrrhic') {
+        purposeResult.note = `You reached the uncharted coast, but with so few survivors that no reliable charts were made. History will not remember this voyage as a discovery.`;
+      } else {
+        purposeResult.note = `You have mapped new waters with precision. Your charts will be guarded as state secrets and copied by cartographers for generations.`;
+      }
+    } else if (state.isDiscovery && !goodNav) {
+      purposeResult.note = `You reached uncharted waters — but without proper instruments, your maps are rough estimates at best. Future expeditions will not be able to rely on your charts. Exploration without precision is just wandering.`;
+    } else if (!state.isDiscovery && !goodNav) {
+      purposeResult.note = `You followed a known route with basic navigation tools. There were no new discoveries to record, and your charts add nothing new to what cartographers already know.`;
+    }
+  }
+
+  else if (purpose === 'religion') {
+    if (hadViolentContact && !hadPeacefulContact) {
+      // Contact happened but was handled with force — clear mission failure
+      purposeResult.status = downgrade(status);
+      purposeResult.failed = true;
+      purposeResult.note = `You encountered local peoples — but only through violence. The Church teaches that souls are won by persuasion, not by the sword. Las Casas spent decades condemning exactly this. The mission is a failure by any measure the Church would accept.`;
+    } else if (!hadAnyContact) {
+      // No contact event appeared — voyage circumstances never provided the opportunity.
+      // Incomplete, but not a failure caused by the player's choices.
+      purposeResult.note = `The voyage passed without any encounter with new peoples. A religious mission requires an audience — but the sea gave you none. The friars aboard returned with their scripture unread to any new ear.`;
+    } else if (hadPeacefulContact) {
+      purposeResult.note = `You made peaceful contact and had the opportunity to share your faith. Whether anyone was truly converted is another question — but the mission has been attempted in the way the Church intended.`;
+    }
+  }
+
+  return purposeResult;
+}
+
+function endVoyage(status) {
+  const route = ROUTES[state.routeKey];
+  const crewPct = state.crew / state.maxCrew;
+  const crewLost = state.maxCrew - state.crew;
+
+  showPage('page-outcome');
+
+  const destName = document.getElementById('destination').options[document.getElementById('destination').selectedIndex]?.text || 'your destination';
+  const purpose = state.purpose;
+
+  // Evaluate whether the stated purpose was actually achieved
+  const purposeEval = evaluatePurpose(status);
+  const finalStatus = purposeEval.status; // may be downgraded or upgraded from status
+
+  // Purpose-specific title labels
+  const purposeLabel = { trade:'Trade', conquest:'Conquest', exploration:'Exploration', religion:'Religious Mission' }[purpose] || 'Mission';
+
+  let titleText, titleClass;
+  if      (finalStatus === 'success')  { titleText = 'Voyage Successful';              titleClass = 'success'; }
+  else if (finalStatus === 'partial')  { titleText = 'Reached Destination — At Great Cost'; titleClass = 'partial'; }
+  else if (finalStatus === 'pyrrhic')  { titleText = 'Arrived — But at Terrible Cost'; titleClass = 'partial'; }
+  else                                 { titleText = 'The Voyage Failed';              titleClass = 'failure'; }
+
+  // If purpose downgraded the outcome, flag it
+  if (purposeEval.failed) {
+    titleText += ` — ${purposeLabel} Failed`;
+  }
+
+  document.getElementById('outcome-title').textContent = titleText;
+  document.getElementById('outcome-title').className = 'outcome-title ' + titleClass;
+  document.getElementById('crew-survived-text').innerHTML = `<strong>${state.crew}</strong> of ${state.maxCrew} crew members survived.`;
+  document.getElementById('outcome-narrative').innerHTML = buildRichNarrative(finalStatus, route, destName, crewLost);
+
+  // Purpose verdict callout — shown if there's anything to say about the purpose
+  const purposeVerdictEl = document.getElementById('purpose-verdict');
+  if (purposeVerdictEl && purposeEval.note) {
+    const icon = purposeEval.failed ? '✗' : purposeEval.status !== status ? '✦' : '✦';
+    const color = purposeEval.failed ? 'var(--red-seal)' : '#2a6a2a';
+    purposeVerdictEl.style.display = 'block';
+    purposeVerdictEl.innerHTML = `<strong style="color:${color};">${icon} ${purposeLabel} Outcome:</strong> ${purposeEval.note}`;
+  } else if (purposeVerdictEl) {
+    purposeVerdictEl.style.display = 'none';
+  }
+
+  // Ships log — entries are {date, text} objects
+  const logEl = document.getElementById('ships-log');
+  logEl.innerHTML = state.eventLog.map(entry => {
+    const text = typeof entry === 'string' ? entry : entry.text;
+    const date = typeof entry === 'object' && entry.date ? entry.date : '';
+    const isBad = (text.includes('crew lost') && !text.includes('0 crew')) || text.startsWith('Starvation') || text.startsWith('Thirst');
+    return `<div class="log-entry ${isBad?'bad':''}"><span style="font-family:'Cinzel',serif;font-size:0.75rem;color:var(--ink-faded);display:block;margin-bottom:2px;">${date}</span>${text}</div>`;
+  }).join('');
+
+  document.getElementById('historical-text').textContent = route.historicalNote;
+
+  const purposeQ = purpose === 'trade'       ? 'Your voyage was funded to make a profit. Looking at what it actually cost in lives and supplies — was it worth it? Who gets to decide that?' :
+                   purpose === 'conquest'    ? 'You sailed to claim land for your king. But the people already living there weren\'t asked. Does having a stronger ship and weapons give you the right to take something?' :
+                   purpose === 'exploration' ? 'You were mapping the world — but from whose perspective? The people you encountered already knew where they lived. What does it mean to "discover" a place?' :
+                                              'You carried scripture as well as supplies. Did your religious purpose change how you treated the decisions you made? Should it have?';
+
+  const sponsorQ = state.sponsorData
+    ? `Your voyage was backed by <strong>${state.sponsorData.name}</strong>. They gave you resources — but they also expected something in return. Who really controlled this voyage: you, or your sponsor?`
+    : 'You sailed without royal backing. How did that independence affect your decisions differently than if a king or queen had been watching?';
+
+  const outcomeQ = status === 'success'
+    ? 'You succeeded — but "success" meant arriving at a destination, not how many people survived the journey. What does it say about this era that ${crewLost} deaths could still be called a victory?'
+    : status === 'catastrophic' || status === 'pyrrhic'
+    ? 'Most of your crew did not survive. In real life, the families of those sailors never heard what happened to them. What responsibility did a captain have to the people who trusted them?'
+    : 'You arrived, but at great cost. Real explorers often returned to their sponsors with fewer men, damaged ships, and less cargo than promised. How do you think they explained those losses?';
+
+  document.getElementById('reflection-questions').innerHTML = `
+    <ol style="padding-left:20px; list-style-type:decimal;">
+      <li style="margin-bottom:12px;">Look back at your planning decisions — ship, navigation, supplies. Which choice do you most wish you had made differently, and why?</li>
+      <li style="margin-bottom:12px;">Pick one event that happened during the voyage. What choice did you make, and what were you thinking when you made it? What would a real 15th-century sailor have done?</li>
+      <li style="margin-bottom:12px;">You said your biggest fear was: <em>"${state.fear || 'nothing'}"</em>. Did that fear come true? Did something you <em>didn't</em> fear turn out to be more dangerous?</li>
+      <li style="margin-bottom:12px;">${purposeQ}</li>
+      <li style="margin-bottom:12px;">${sponsorQ}</li>
+    </ol>
+  `;
+}
+
+// ============================================================
+// TRANSITION ANIMATION
+// ============================================================
+function playTransition(callback, daysText) {
+  const overlay = document.getElementById('transition-overlay');
+  // Update days ticker text
+  const ticker = document.getElementById('days-ticker');
+  if (ticker) ticker.textContent = daysText || 'Days pass at sea...';
+  // Use ship's wheel emoji for spin
+  const wheel = document.getElementById('spin-wheel');
+  if (wheel) wheel.textContent = '⚙';
+
+  overlay.style.opacity = '1';
+  overlay.classList.add('animating');
+
+  // Phase 1: curtains close
+  overlay.classList.add('phase-close');
+  setTimeout(() => {
+    // Phase 2: ship + wheel animate while curtains are shut
+    overlay.classList.add('phase-sail');
+    setTimeout(() => {
+      // Fire the actual page-change callback while screen is dark
+      callback();
+      // Phase 3: curtains open
+      overlay.classList.remove('phase-close');
+      overlay.classList.add('phase-open');
+      setTimeout(() => {
+        overlay.classList.remove('animating','phase-sail','phase-open');
+        overlay.style.opacity = '0';
+      }, 500);
+    }, 950);
+  }, 460);
+}
+
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function resetGame() {
+  for (const k of Object.keys(SUPPLY_COSTS)) {
+    document.getElementById(k+'-qty').textContent = '0';
+  }
+  document.getElementById('ship-name').value = '';
+  document.getElementById('captain-name').value = '';
+  document.getElementById('origin').value = '';
+  document.getElementById('destination').innerHTML = '<option value="">— Choose a year first —</option>';
+  document.getElementById('sail-year').value = '';
+  document.getElementById('year-context').textContent = '';
+  document.getElementById('fear-text').value = '';
+  document.getElementById('route-card').classList.remove('visible');
+  const fEl = document.getElementById('food-hint'); if (fEl) fEl.textContent = '';
+  const wEl = document.getElementById('water-hint'); if (wEl) wEl.textContent = '';
+  state = { supplies:{food:0,water:0,medicine:0,weapons:0,trade:0,parts:0}, crew:60, maxCrew:60, currentLeg:0, totalLegs:2, routeKey:"", sailYear:"1492", currentDate:"", eventLog:[], endStatus:"success", isDiscovery:false, sponsor:"", sponsorData:null, tradeTollPaid:false };
+  updateGold();
+  showPage('page-plan');
+}
+</script>
+<!-- TRANSITION OVERLAY -->
+<div id="transition-overlay">
+  <div id="curtain-left"></div>
+  <div id="curtain-right"></div>
+  <div id="sail-ship">⛵</div>
+  <div id="spin-wheel">⚙️</div>
+  <div id="days-ticker"></div>
+  <div id="wave-line"></div>
+</div>
+
+</body>
+</html>
